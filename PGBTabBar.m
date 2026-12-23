@@ -11,7 +11,10 @@
 //     host state before/after so the index mapping is verified on device;
 //   * follow the host's isPINTabBarHidden and presented controllers;
 //   * three-finger long-press toggles the tweak off and fully restores the
-//     original bar (persisted), so a broken build can never strand the user.
+//     original bar (persisted), so a broken build can never strand the user;
+//   * two-finger long-press opens a diagnostic report (in-memory log plus
+//     bottom hierarchy) with a copy button — the log file itself sits in
+//     the app sandbox and is not reachable from outside.
 //
 // Not yet (later steps): reselection semantics, selected-state/icon/avatar/
 // badge fidelity, original long-press forwarding, scroll minimisation.
@@ -33,8 +36,18 @@ static NSArray<NSString *> *PGBTabIdentifiers(void) {
 
 #pragma mark - Logging / settings
 
+static NSMutableArray<NSString *> *PGBLogLines = nil;
+
 static void PGBWriteLog(NSString *message) {
     NSLog(@"[PGBTabBar] %@", message);
+    // Keep an in-memory copy: the log file lives in Pinterest's sandbox
+    // Documents, which the user cannot reach from outside the app. The
+    // diagnostic sheet (two-finger long-press) copies from this buffer.
+    @synchronized ([NSObject class]) {
+        if (!PGBLogLines) PGBLogLines = [NSMutableArray array];
+        [PGBLogLines addObject:message];
+        while (PGBLogLines.count > 300) [PGBLogLines removeObjectAtIndex:0];
+    }
     NSURL *docs = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory
                                                        inDomains:NSUserDomainMask].firstObject;
     if (!docs) return;
@@ -252,9 +265,12 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
 
 #pragma mark - Toggle (recovery switch)
 
+static void PGBShowReport(UIWindow *window);
+
 @interface PGBToggleTarget : NSObject
 @property (nonatomic, weak) UIWindow *window;
 - (void)handleToggle:(UILongPressGestureRecognizer *)recognizer;
+- (void)handleReport:(UILongPressGestureRecognizer *)recognizer;
 @end
 
 @implementation PGBToggleTarget
@@ -271,6 +287,11 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
         [self showHUDInWindow:self.window
                          text:enabled ? @"液態玻璃底欄：開" : @"液態玻璃底欄：關（已恢復原底欄）"];
     }
+}
+
+- (void)handleReport:(UILongPressGestureRecognizer *)recognizer {
+    if (recognizer.state != UIGestureRecognizerStateBegan) return;
+    if (self.window) PGBShowReport(self.window);
 }
 
 - (void)showHUDInWindow:(UIWindow *)window text:(NSString *)text {
@@ -312,6 +333,16 @@ static void PGBInstallToggle(UIWindow *window) {
     recognizer.minimumPressDuration = 0.6;
     recognizer.cancelsTouchesInView = NO;
     [window addGestureRecognizer:recognizer];
+
+    // Two-finger long-press opens the diagnostic report (log + bottom
+    // hierarchy) with a copy button, like the old probe's scan button.
+    UILongPressGestureRecognizer *reportRecognizer =
+        [[UILongPressGestureRecognizer alloc] initWithTarget:target
+                                                      action:@selector(handleReport:)];
+    reportRecognizer.numberOfTouchesRequired = 2;
+    reportRecognizer.minimumPressDuration = 0.6;
+    reportRecognizer.cancelsTouchesInView = NO;
+    [window addGestureRecognizer:reportRecognizer];
     objc_setAssociatedObject(window, PGBToggleTargetKey, target, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
@@ -411,6 +442,126 @@ static void PGBScheduleSync(UIWindow *window) {
         if (!strongWindow) return;
         objc_setAssociatedObject(strongWindow, PGBSyncScheduledKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         PGBSyncWindow(strongWindow, NO);
+    });
+}
+
+#pragma mark - Diagnostic report (two-finger long-press)
+
+static void PGBAppendBottomViews(UIView *view, UIWindow *window, NSUInteger depth,
+                                 NSMutableString *output, NSUInteger *visited) {
+    if (!view || *visited >= 300) return;
+    CGRect frame = [view convertRect:view.bounds toView:window];
+    CGFloat height = CGRectGetHeight(window.bounds);
+    if (CGRectGetMaxY(frame) >= height * 0.72 && CGRectGetMinY(frame) <= height) {
+        NSString *indent = [@"" stringByPaddingToLength:MIN(depth * 2, 40)
+                                             withString:@" " startingAtIndex:0];
+        [output appendFormat:@"%@%@ frame=(%.1f, %.1f, %.1f, %.1f) hidden=%d alpha=%.2f",
+         indent, NSStringFromClass(view.class),
+         frame.origin.x, frame.origin.y, frame.size.width, frame.size.height,
+         view.hidden, view.alpha];
+        if (view.accessibilityIdentifier.length || view.accessibilityLabel.length) {
+            [output appendFormat:@" id=%@ label=%@ traits=0x%llx",
+             view.accessibilityIdentifier ?: @"", view.accessibilityLabel ?: @"",
+             (unsigned long long)view.accessibilityTraits];
+        }
+        [output appendString:@"\n"];
+        (*visited)++;
+    }
+    for (UIView *child in view.subviews) {
+        PGBAppendBottomViews(child, window, depth + 1, output, visited);
+    }
+}
+
+static NSString *PGBBuildReport(UIWindow *window) {
+    PGBSyncWindow(window, YES);
+    NSMutableString *report = [NSMutableString stringWithString:@"Pinterest Glass Bar report\n"];
+    [report appendFormat:@"iOS %@ enabled=%d window=%@ bounds=%@ safeBottom=%.1f root=%@\n",
+     UIDevice.currentDevice.systemVersion, PGBIsEnabled(),
+     NSStringFromClass(window.class), NSStringFromCGRect(window.bounds),
+     window.safeAreaInsets.bottom,
+     NSStringFromClass(window.rootViewController.class)];
+
+    id controller = PGBFindTabController(window.rootViewController, [NSMutableSet set]);
+    BOOL indexFound = NO;
+    NSUInteger hostIndex = PGBHostSelectedIndex(controller, &indexFound);
+    BOOL hostHiddenFound = NO;
+    BOOL hostHidden = PGBCallBool(controller, @"isPINTabBarHidden", &hostHiddenFound);
+    [report appendFormat:@"host=%@ selectedIndex=%@ selectedTab=%@ isPINTabBarHidden=%@\n",
+     controller ? NSStringFromClass([controller class]) : @"nil",
+     indexFound ? @(hostIndex) : @"unknown",
+     PGBCallObject(controller, @"selectedTab") ?: @"nil",
+     hostHiddenFound ? @(hostHidden) : @"unknown"];
+
+    UIView *container = PGBCachedContainer;
+    [report appendFormat:@"originalContainer=%@ frame=%@ hidden=%d\n",
+     container ? NSStringFromClass(container.class) : @"nil",
+     container ? NSStringFromCGRect([container convertRect:container.bounds toView:window]) : @"-",
+     container.hidden];
+    UITabBar *bar = objc_getAssociatedObject(window, PGBBarKey);
+    [report appendFormat:@"nativeBar frame=%@ hidden=%d selected=%@\n",
+     bar ? NSStringFromCGRect(bar.frame) : @"-",
+     bar.hidden, bar.selectedItem.accessibilityIdentifier ?: @"nil"];
+
+    [report appendString:@"\nBOTTOM HIERARCHY\n"];
+    NSUInteger visited = 0;
+    PGBAppendBottomViews(window, window, 0, report, &visited);
+
+    [report appendString:@"\nLOG\n"];
+    @synchronized ([NSObject class]) {
+        [report appendString:[PGBLogLines componentsJoinedByString:@"\n"]];
+    }
+    [report appendString:@"\n"];
+    return report;
+}
+
+static void PGBShowReport(UIWindow *window) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSString *report = PGBBuildReport(window);
+        UIViewController *presenter = window.rootViewController;
+        while (presenter.presentedViewController) presenter = presenter.presentedViewController;
+        if (!presenter) return;
+
+        UIViewController *sheet = [UIViewController new];
+        sheet.modalPresentationStyle = UIModalPresentationFormSheet;
+        sheet.view.backgroundColor = UIColor.systemBackgroundColor;
+
+        UITextView *textView = [[UITextView alloc] initWithFrame:CGRectZero];
+        textView.translatesAutoresizingMaskIntoConstraints = NO;
+        textView.editable = NO;
+        textView.selectable = YES;
+        textView.font = [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightRegular];
+        textView.text = report;
+        [sheet.view addSubview:textView];
+
+        UIButton *copyButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        copyButton.translatesAutoresizingMaskIntoConstraints = NO;
+        [copyButton setTitle:@"复制报告" forState:UIControlStateNormal];
+        [copyButton addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
+            UIPasteboard.generalPasteboard.string = report;
+            [copyButton setTitle:@"已复制" forState:UIControlStateNormal];
+        }] forControlEvents:UIControlEventTouchUpInside];
+        [sheet.view addSubview:copyButton];
+
+        UIButton *closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        closeButton.translatesAutoresizingMaskIntoConstraints = NO;
+        [closeButton setTitle:@"关闭" forState:UIControlStateNormal];
+        __weak UIViewController *weakSheet = sheet;
+        [closeButton addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
+            [weakSheet dismissViewControllerAnimated:YES completion:nil];
+        }] forControlEvents:UIControlEventTouchUpInside];
+        [sheet.view addSubview:closeButton];
+
+        [NSLayoutConstraint activateConstraints:@[
+            [closeButton.topAnchor constraintEqualToAnchor:sheet.view.safeAreaLayoutGuide.topAnchor constant:8],
+            [closeButton.leadingAnchor constraintEqualToAnchor:sheet.view.leadingAnchor constant:16],
+            [copyButton.topAnchor constraintEqualToAnchor:sheet.view.safeAreaLayoutGuide.topAnchor constant:8],
+            [copyButton.trailingAnchor constraintEqualToAnchor:sheet.view.trailingAnchor constant:-16],
+            [textView.topAnchor constraintEqualToAnchor:copyButton.bottomAnchor constant:8],
+            [textView.leadingAnchor constraintEqualToAnchor:sheet.view.leadingAnchor constant:12],
+            [textView.trailingAnchor constraintEqualToAnchor:sheet.view.trailingAnchor constant:-12],
+            [textView.bottomAnchor constraintEqualToAnchor:sheet.view.bottomAnchor constant:-12],
+        ]];
+        [presenter presentViewController:sheet animated:YES completion:nil];
     });
 }
 

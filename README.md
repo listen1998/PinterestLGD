@@ -32,9 +32,10 @@ From `scan.txt` (402×874, safe-area bottom 34):
   screenshots, no manual appearance override — overriding the appearance
   masks the system glass).
 - Forwards taps to the host's `setSelectedIndex:` and logs host state
-  before/after each tap to `Documents/PGBTabBar.log`, so the
-  index ↔ home/search/profile mapping is verified on device rather than
-  assumed.
+  before/after each tap, so the index ↔ home/search/profile mapping is
+  verified on device rather than assumed. The log file sits in the app
+  sandbox, so **two-finger long-press** opens a diagnostic report (log plus
+  current bottom hierarchy) with a copy button, like the old probe.
 - Follows the host's `isPINTabBarHidden` and presented view controllers.
 - **Recovery switch:** three-finger long-press anywhere toggles the tweak.
   Off fully restores the original bar; the choice persists across launches.
@@ -64,8 +65,9 @@ make package
 4. Three-finger long-press — original bar returns; again — glass bar back.
 5. Open a Pin detail / present a sheet — bar hides; go back — bar returns.
 6. Light and dark mode both look right.
-7. Send back `Documents/PGBTabBar.log` (especially the tap lines) plus a
-   screenshot of anything wrong, noting the page and mode.
+7. Two-finger long-press, tap 复制报告, and send the report back
+   (especially the tap lines) plus a screenshot of anything wrong, noting
+   the page and mode.
 
 ## Roadmap
 
