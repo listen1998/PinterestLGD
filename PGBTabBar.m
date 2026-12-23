@@ -453,8 +453,12 @@ static void PGBCollectTopRightButtons(UIView *view, UIWindow *window,
     for (UIView *subview in view.subviews) {
         if (subview.hidden || subview.alpha < 0.01 || subview.tag == PGBBarTag) continue;
         CGRect frame = [subview convertRect:subview.bounds toView:window];
-        BOOL inTopRight = frame.origin.y > 30 && frame.origin.y < 170 &&
-            frame.origin.x > window.bounds.size.width * 0.5;
+        // Must be on screen: the home topic tabs live in a horizontal
+        // scroll view with x far beyond the window and ids ending -tab.
+        BOOL inTopRight = frame.origin.y > 30 && frame.origin.y < 140 &&
+            frame.origin.x > window.bounds.size.width * 0.5 &&
+            CGRectGetMaxX(frame) <= window.bounds.size.width + 4 &&
+            ![subview.accessibilityIdentifier hasSuffix:@"-tab"];
         BOOL buttonSized = frame.size.width >= 28 && frame.size.width <= 80 &&
             frame.size.height >= 28 && frame.size.height <= 80;
         BOOL identified = subview.accessibilityIdentifier.length ||
@@ -1425,6 +1429,36 @@ static NSString *PGBBuildReport(UIWindow *window) {
         }
         [report appendFormat:@"hostTabMethods=%@\n",
          [methods componentsJoinedByString:@", "]];
+    }
+    {
+        NSMutableArray<UIView *> *rawTop = [NSMutableArray array];
+        // Reuse collector shape but without the on-screen/-tab filters by
+        // scanning directly: identified, button-sized, top-right region.
+        NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:window];
+        while (stack.count) {
+            UIView *view = stack.lastObject;
+            [stack removeLastObject];
+            for (UIView *subview in view.subviews) {
+                if (subview.hidden || subview.alpha < 0.01 || subview.tag == PGBBarTag) continue;
+                CGRect frame = [subview convertRect:subview.bounds toView:window];
+                if (frame.origin.y > 30 && frame.origin.y < 170 &&
+                    frame.origin.x > window.bounds.size.width * 0.5 &&
+                    CGRectGetMaxX(frame) <= window.bounds.size.width + 4 &&
+                    frame.size.width >= 20 && frame.size.width <= 90 &&
+                    frame.size.height >= 20 && frame.size.height <= 90 &&
+                    (subview.accessibilityIdentifier.length ||
+                     subview.accessibilityLabel.length)) {
+                    [rawTop addObject:subview];
+                }
+                [stack addObject:subview];
+            }
+        }
+        for (UIView *button in rawTop) {
+            [report appendFormat:@"topCandidate %@ id=%@ label=%@ frame=%@\n",
+             NSStringFromClass(button.class),
+             button.accessibilityIdentifier ?: @"", button.accessibilityLabel ?: @"",
+             NSStringFromCGRect([button convertRect:button.bounds toView:window])];
+        }
     }
     for (UIView *button in PGBTopRightButtons(window)) {
         [report appendFormat:@"topRightButton %@ id=%@ label=%@ frame=%@\n",
