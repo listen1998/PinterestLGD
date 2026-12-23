@@ -1,680 +1,130 @@
-Pinterest bottom view hierarchy
-iOS 27.3
+Pinterest Glass Bar report
+iOS 27.3 enabled=1 window=PIWindow bounds={{0, 0}, {402, 874}} safeBottom=34.0 root=CBLRootViewController
+host=PINMainViewController selectedIndex=0 selectedTab=nil isPINTabBarHidden=0
+originalContainer=_ASDisplayView frame={{0, 788}, {402, 86}} hidden=1
+nativeBar frame={{12, 786}, {378, 78}} hidden=0 selected=tab-bar-button-home
 
-CONTROLLER METHODS
-controller CBLRootViewController
-  CBLRootViewController navigateToMainViewControllerWithCompletionHandler:
-  CBLRootViewController mainViewTabBarController
-  CBLRootViewController cacheMainViewAndMainViewTabBarControllersFromViewController:
-  CBLRootViewController switchToViewController:completion:
-  controller PINMainViewController
-    PINMainViewController initWithColdStartManager:coldStartDeferredOperationQueue:tabDelegates:omniSearchDelegate:notificationsDelegate:aiForwardDelegate:featureDelegates:surveyDelegate:pinCloseupDelegate:addPinDelegate:experimentManager:dependencies:isNewOrResurrectedUser:fromNuxToSearch:
-    PINMainViewController initializeNavigationTabControllers
-    PINMainViewController initializeNavigationTabControllersFromNuxToSearch:
-    PINMainViewController configureNavigationTabControllers
-    PINMainViewController tabBarSubviewAtTabKey:
-    PINMainViewController tabBarFrameInWindowForTabKey:
-    PINMainViewController setAvatarOnTabBar:showSelectedBorder:selected:animated:
-    PINMainViewController attachNodeToTabBar:
-    PINMainViewController detachNodeFromTabBar
-    PINMainViewController tabBarDidTapLensButton
-    PINMainViewController tabBarDidTapFilterButton
-    PINMainViewController indexForTab:
-    PINMainViewController navigationControllerForTab:
-    PINMainViewController tabForTab:
-    PINMainViewController rootViewControllerForTab:
-    PINMainViewController selectedTab
-    PINMainViewController setSelectedTab:
-    PINMainViewController keyForLastSelectedDateForTab:
-    PINMainViewController lastSelectedDateForTab:
-    PINMainViewController setLastSelectedDate:forTab:
-    PINMainViewController shouldSelectViewController:
-    PINMainViewController didSelectViewController:
-    PINMainViewController navigationControllerDidPushViewController
-    PINMainViewController navigationControllerWillShowViewController
-    PINMainViewController elementTypeForTabKey:
-    PINMainViewController logTabBarTapEventForViewController:
-    PINMainViewController logTabBarLongPressEventForRecognizer:
-    PINMainViewController tabbarLongPressed:
-    PINMainViewController updateTabBarItemBadgeForTab:withBadgeValue:
-    PINMainViewController startPreloadForTab:ifSelectedInLastTimeInterval:
-    PINMainViewController startPreloadForTab:
-    PINMainViewController popToRootViewControllerInTabAtKey:
-    PINMainViewController popToRootViewControllerInTabAtKey:animated:
-    PINMainViewController switchToProfileTabToSubTabIndex:
-    PINMainViewController switchToHomefeedTab
-    PINMainViewController switchToProfileTab
-    PINMainViewController switchToNotificationsTab
-    PINMainViewController navigationControllerDelegate
-    PINMainViewController tabDelegates
-    PINTabBarController setTabs:
-    PINTabBarController updateTabBarLabelVisibility:
-    PINTabBarController setSelectedIndex:
-    PINTabBarController tabBar
-    PINTabBarController tabBarItems
-    PINTabBarController tabbarBottomInset
-    PINTabBarController tabBarFrame
-    PINTabBarController tabBarNodeHeight
-    PINTabBarController isPINTabBarHidden
-    controller PINMainTabNavigationController
-      PINMainTabNavigationController setTabKey:
-      PINMainTabNavigationController tabKey
-      PINNavigationController navigationController:willShowViewController:animated:
-      PINNavigationController initWithNavigationBarClass:
-      PINNavigationController initWithNavigationBarClass:toolbarClass:
-      PINNavigationController initWithRootViewController:navigationBarClass:
-      PINNavigationController screenEdgeRecognized:
-      PINNavigationController pinNavigationBar
-      PINNavigationController resetNavigationBarBackgroundImage
-      PINNavigationController setNavigationBarToClear
-      PINNavigationController navigationBar:shouldPopItem:
-      PINNavigationController navigationBar:didPopItem:
-      PINNavigationController defaultNavigationTransition
-      PINNavigationController setDefaultNavigationTransition:
-      PINNavigationController screenEdgeGestureRecognizer
-      PINNavigationController setScreenEdgeGestureRecognizer:
-      PINNavigationController hasClearNavigationBar
-      PINNavigationController setHasClearNavigationBar:
-      PINNavigationController preventScreenEdgeGestureRecognizerFromBeginning
-      PINNavigationController setPreventScreenEdgeGestureRecognizerFromBeginning:
-      UINavigationController _supportsDataDrivenNavigation
-      UINavigationController ju_navigationController
-      UINavigationController ju_navigationItem
-      UINavigationController navigationItem
-      UINavigationController tab
-      UINavigationController navigationBarClass
-      UINavigationController tabBarItem
-      UINavigationController navigationBar:shouldPopItem:
-      UINavigationController _updateForReselectionInContainingTabBarController
-      UINavigationController showViewController:sender:
-      UINavigationController _targetNavigationBarForUISplitViewControllerSidebarButton
-      UINavigationController navigationBar
-      UINavigationController _navigationBarTransitionOverlay
-      UINavigationController initWithNavigationBarClass:toolbarClass:
-      UINavigationController _navigationBarTransitionVariant
-      UINavigationController _shouldCrossFadeNavigationBarVisibility
-      UINavigationController navigationBar:shouldPushItem:
-      UINavigationController preferredScreenEdgesDeferringSystemGestures
-      UINavigationController _layoutMarginsforNavigationBar:
-      UINavigationController _hostingNavigationControllerForSearchTab
-      UINavigationController _shouldCrossFadeNavigationBar
-      UINavigationController setNavigationBar:
-      UINavigationController _preferredNavigationBarPosition
-      UINavigationController _privateWillShowViewController:
-      UINavigationController _setUpdateNavigationBarHandler:
-      UINavigationController _uip_tabElement
-      UINavigationController isShown
-      UINavigationController _isCurrentTransitionPreemptable
-      controller Home.HomeViewController
-        Home.HomeViewController prefersNavigationBarHidden
-        Home.HomeViewController tabBarVisibilityPreference
-        Home.HomeViewController multipleTabViewControllerNodeTabCarouselGreetingHeaderNode:
-        Home.HomeViewController setTabSectionViewControllers:tabType:shouldRefreshPageVCStack:
-        Home.HomeViewController multipleTabViewControllerNode:willNavigateToTabViewController:atIndex:fromViewController:
-        Home.HomeViewController multipleTabViewControllerNode:didNavigateToTabViewController:atIndex:fromViewController:
-        Home.HomeViewController multipleTabViewControllerNode:shouldSelectItemAtIndex:
-        Home.HomeViewController multipleTabViewControllerNode:elementTypeForTabInCarousel:atIndex:
-        Home.HomeViewController multipleTabViewControllerNode:viewTypeForTabInCarousel:atIndex:
-        Home.HomeViewController multipleTabViewControllerNode:objectIdStrForTabInCarousel:atIndex:
-        Home.HomeViewController multipleTabViewControllerNode:trackingParamsStrForTabInCarousel:atIndex:
-        Home.HomeViewController multipleTabViewControllerNode:auxDataForTabInCarousel:atIndex:
-        Home.HomeViewController multipleTabViewControllerNodePagerNodeWillBeginDragging:
-        Home.HomeViewController multipleTabViewControllerNode:pagerWillSettleOnTabViewController:
-        Home.HomeViewController multipleTabViewControllerNodeDidChangeSelectedTab:withActionType:
-        Home.HomeViewController viewControllerForHomeFeedTab:
-        Home.HomeViewController setViewControllerForHomeFeedTab:
-        Home.HomeViewController tabIndexForHomeFeedTab:
-        Home.HomeViewController updateHomeFeedTabViewControllers:shouldAppend:
-        Home.HomeViewController removeHomeFeedTab:atIndex:
-        Home.HomeViewController updateHomeFeedTab:atIndex:
-        Home.HomeViewController tabsDidLoad:shouldAppend:
-        Home.HomeViewController launchScreenTransitionType
-        Home.HomeViewController willBeginLaunchScreenTransition:
-        Home.HomeViewController showSurveyViewController:completion:
-        Home.HomeViewController didShowHeaderTunerButton
-        Home.HomeViewController didSelectRefreshFromErrorOverlayNode
-        Home.HomeViewController didSelectOpenSettingsFromErrorOverlayNode
-        Home.HomeViewController initWithScrollLogger:cellStyle:carouselContentHorizontalAlignmentStyle:tabCarouselType:interPageSpacing:shouldHideTabCarouselOnScroll:experimentManager:
-        PINMultipleTabViewController multipleTabTopObstructionsForHeaderNodeWithWindowLayer:
-        PINMultipleTabViewController multipleTabTopObstructionsWithWindowLayer:
-        PINMultipleTabViewController cornerRadiusForModel:isFullscreenTransition:
-        PINMultipleTabViewController initWithScrollLogger:cellStyle:carouselContentHorizontalAlignmentStyle:tabCarouselType:interPageSpacing:shouldHideTabCarouselOnScroll:experimentManager:
-        PINMultipleTabViewController makeNodeWithCellStyle:carouselContentHorizontalAlignmentStyle:tabCarouselType:interPageSpacing:shouldHideTabCarouselOnScroll:experimentManager:
-        PINMultipleTabViewController setTabSectionViewControllersTabBarShouldStayHidden:
-        PINMultipleTabViewController pageScrollView
-        PINMultipleTabViewController updatePageScrollViewBounceBehavior
-        PINMultipleTabViewController shouldBouncePageScrollViewWhenSingleTab
-        PINMultipleTabViewController tabCarouselNodeDidSnapIntoPlace
-        PINMultipleTabViewController tabCarouselNodeDidSnapOutOfPlace
-        PINMultipleTabViewController updateTabCarouselShadowAlpha
-        PINMultipleTabViewController updateTabCarouselBackgroundColor:
-        PINMultipleTabViewController tabCarouselNodeHeight
-        PINMultipleTabViewController selectedTabSectionIndex
-        PINMultipleTabViewController setSelectedTabSectionIndex:
-        PINMultipleTabViewController setSelectedTabSectionIndex:animated:
-        PINMultipleTabViewController selectedTabSectionViewController
-        PINMultipleTabViewController checkIfTabSectionViewControllersAreValid:
-        controller UIPageViewController
-          UIPageViewController accessibilityScreenChangeOnScroll
-          UIPageViewController setAccessibilityScreenChangeOnScroll:
-          UIPageViewController _invalidatePageCurl
-          UIPageViewController _isPageControlVisible
-          UIPageViewController _navigationEndDirectionInResponseToPanGestureRecognizer:suggestedVelocity:
-          UIPageViewController _navigationOrientation
-          UIPageViewController _pageControl
-          UIPageViewController _pageControlValueChanged:
-          UIPageViewController _pageSpacing
-          UIPageViewController _setPageSpacing:
-          UIPageViewController _shouldBeginNavigationInDirection:inResponseToPanGestureRecognizer:
-          UIPageViewController _shouldNavigateInDirection:inResponseToTapGestureRecognizer:
-          UIPageViewController _shouldNavigateInDirection:inResponseToVelocity:ofGestureRecognizedByPanGestureRecognizer:
-          UIPageViewController _updatePageControlViaDataSourceIfNecessary
-          UIPageViewController initWithTransitionStyle:navigationOrientation:options:
-          UIPageViewController navigationOrientation
-          UIPageViewController queuingScrollView:attemptToPageInDirection:
-          controller Home.HomeFeedV2ViewController
-            Home.HomeFeedV2ViewController performFeedSnapshotEducationScreenshotAction
-            Home.HomeFeedV2ViewController homeFeedTab
-            Home.HomeFeedV2ViewController setHomeFeedTab:
-            Home.HomeFeedV2ViewController parentMultipleTabViewController
-            Home.HomeFeedV2ViewController setParentMultipleTabViewController:
-            Home.HomeFeedV2ViewController showLogoOverlay
-            Home.HomeFeedV2ViewController tabBarVisibilityPreference
-            Home.HomeFeedV2ViewController handleScreenshotWithNotif:
-            Home.HomeFeedV2ViewController showPopover:at:completion:
-            Home.HomeFeedV2ViewController switchToHomefeedTabFromRefreshManager:
-            Home.HomeFeedV2ViewController sectionControlledNodeDidFinishLoadingAllPages:
-            Home.HomeFeedV2ViewController homeFeedTabsLoaded:shouldAppend:
-            Home.HomeFeedV2ViewController prepareHomeFeedForAppResumeWithHomeFeedShowing:
-            Home.HomeFeedV2ViewController refreshFromHomeTabBar
-            Home.HomeFeedV2ViewController handleAMBTabsLoaded
-            Home.HomeFeedV2ViewController showPrivacyModalExperience:
-            Home.HomeFeedV2ViewController showEmailVerificationReminderBannerExperience:
-            Home.HomeFeedV2ViewController showWidgetUpsellExperience:
-            Home.HomeFeedV2ViewController showEUPrivacyPromptExperience:
-            Home.HomeFeedV2ViewController showNewAccountTeenEducationExperience:
-            Home.HomeFeedV2ViewController showAmazonStorefrontReconsentDialogExperience:
-            Home.HomeFeedV2ViewController showRefineRecommendationsExperience:
-            Home.HomeFeedV2ViewController showMultiStepModalExperience:placementIdEnum:contextProvider:
-            Home.HomeFeedV2ViewController shouldShowActionPromptExperienceForExtraContext:
-            Home.HomeFeedV2ViewController shouldShowActionPromptImmediately
-            PINSectionControlledViewController updateRepinMapsToShowRepinInProgress:
-            PINSectionControlledViewController cornerRadiusForModel:isFullscreenTransition:
-            PINSectionControlledViewController canShowEmptyStateNode
-            PINSectionControlledViewController animatedTitleForNavigationBar
-            PINSectionControlledViewController updateToClearNavigationBar
-            PINSectionControlledViewController resetNavigationBar
-            PINSectionControlledViewController updateClearNavigationBarIfNeeded
-            PINSectionControlledViewController prefersClearNavigationBarOverHeaderSectionNode
-            PINSectionControlledViewController underlyingNavigationController
-            PINSectionControlledViewController sectionControlledNodeDidFinishLoadingAllPages:
-            PINSectionControlledViewController sectionControlledNode:didScrollToShowItem:
-            PINBaseNodeScrollViewController enableLegoNavigationBar
-            PINBaseNodeScrollViewController tabBarShouldStayHidden
-            PINBaseNodeScrollViewController setTabBarShouldStayHidden:
-            PINBaseViewController openActionSheetFromCreateNode:showCreateBoardOption:showCreateSectionOptionForBoard:
-            PINBaseViewController openActionSheetFromCreateNode:showCreateBoardOption:showCreateSectionOptionForBoard:selectedBoardToCreatePinOn:selectedSectionToCreatePinOn:
-            PINBaseViewController openStoryPinCreationFlowWithEntryType:
-            PINBaseViewController openStoryPinCreationFlowWithEntryType:presentationContext:
-            PINBaseViewController preserveOutgoingNavigationBarLayoutIfNeeded
-            PINBaseViewController updateNavigationBarConfiguration
-            PINBaseViewController supportsLegoNavigationBarRegionLayout
-            PINBaseViewController legoNavigationBarRegionInView:extent:
-            PINBaseViewController legoNavigationBarRegionNavigationController
+BOTTOM HIERARCHY
+PIWindow frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+  UITransitionView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+    UIDropShadowView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+      UIView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+        _UIPageViewControllerContentView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+          UILayoutContainerView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+            UINavigationTransitionView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+              UIViewControllerWrapperView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+                _ASDisplayView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 id= label=動態選擇器 traits=0x0
+                  _UIPageViewControllerContentView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+                    _UIQueuingScrollView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+                      UIView frame=(-402.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+                      UIView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+                        _ASDisplayView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+                          ASCollectionView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+                            _UITouchPassthroughView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+                            _ASCollectionViewCell frame=(4.0, 268.0, 195.0, 426.0) hidden=0 alpha=1.00
+                              UIView frame=(4.0, 268.0, 195.0, 426.0) hidden=0 alpha=1.00
+                                _ASDisplayView frame=(4.0, 268.0, 195.0, 426.0) hidden=0 alpha=1.00 id=pin-wrapper-cell-node label= traits=0x0
+                                  _ASDisplayView frame=(4.0, 268.0, 195.0, 426.0) hidden=0 alpha=1.00 id=pin-grid-view label=Pin 來自 De Bruyne Rodolphe traits=0x0
+                                    _ASDisplayView frame=(4.0, 268.0, 195.0, 408.0) hidden=0 alpha=1.00
+                                      _ASDisplayView frame=(4.0, 268.0, 195.0, 408.0) hidden=0 alpha=1.00
+                                    _ASDisplayView frame=(4.0, 636.0, 195.0, 40.0) hidden=0 alpha=1.00
+                                      _ASDisplayView frame=(167.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00 id=one-tap-save-button label= traits=0x1
+                                        _ASDisplayView frame=(167.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
+                                        _ASDisplayView frame=(167.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
+                                        _TtC14GestaltTextureP33_BA799C915395233A1EAFA768C97ED8A628LifecycleObservingEffectView frame=(167.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
+                                        _UIVisualEffectBackdropView frame=(167.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
+                                        UIView frame=(167.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
+                                        UIView frame=(167.0, 644.0, 24.0, 24.0) hidden=1 alpha=1.00
+                                    _ASDisplayView frame=(181.0, 679.0, 12.0, 12.0) hidden=0 alpha=1.00
+                                      _ASDisplayView frame=(181.0, 679.0, 12.0, 12.0) hidden=0 alpha=1.00 id=grid-cell-more-elipse-button label=更多選項 traits=0x1
+                                        _ASDisplayView frame=(181.0, 679.0, 12.0, 12.0) hidden=0 alpha=1.00
+                            _ASCollectionViewCell frame=(203.0, 268.0, 195.0, 435.3) hidden=0 alpha=1.00
+                              UIView frame=(203.0, 268.0, 195.0, 435.3) hidden=0 alpha=1.00
+                                _ASDisplayView frame=(203.0, 268.0, 195.0, 435.3) hidden=0 alpha=1.00 id=pin-wrapper-cell-node label= traits=0x0
+                                  _ASDisplayView frame=(203.0, 268.0, 195.0, 435.3) hidden=0 alpha=1.00 id=pin-grid-view label=Pin 來自 Akira_Kuroumi, 標題：Metallic Cobalt Blue and Emerald Green Grainy Phone Wallpaper | Glowing Satin Wave Background traits=0x0
+                                    _ASDisplayView frame=(203.0, 268.0, 195.0, 408.0) hidden=0 alpha=1.00
+                                      _ASDisplayView frame=(203.0, 268.0, 195.0, 408.0) hidden=0 alpha=1.00
+                                    _ASDisplayView frame=(203.0, 636.0, 195.0, 40.0) hidden=0 alpha=1.00
+                                      _ASDisplayView frame=(366.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00 id=one-tap-save-button label= traits=0x1
+                                        _ASDisplayView frame=(366.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
+                                        _ASDisplayView frame=(366.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
+                                        _TtC14GestaltTextureP33_BA799C915395233A1EAFA768C97ED8A628LifecycleObservingEffectView frame=(366.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
+                                        _UIVisualEffectBackdropView frame=(366.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
+                                        UIView frame=(366.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
+                                        UIView frame=(366.0, 644.0, 24.0, 24.0) hidden=1 alpha=1.00
+                                    _ASDisplayView frame=(209.0, 682.0, 165.0, 13.3) hidden=0 alpha=1.00
+                                      _ASDisplayView frame=(209.0, 682.0, 165.0, 13.3) hidden=0 alpha=1.00 id= label=Metallic Cobalt Blue and Emerald Green Grainy Phone Wallpaper | Glowing Satin Wave Background traits=0x40
+                                    _ASDisplayView frame=(380.0, 683.0, 12.0, 12.0) hidden=0 alpha=1.00
+                                      _ASDisplayView frame=(380.0, 683.0, 12.0, 12.0) hidden=0 alpha=1.00 id=grid-cell-more-elipse-button label=更多選項 traits=0x1
+                                        _ASDisplayView frame=(380.0, 683.0, 12.0, 12.0) hidden=0 alpha=1.00
+                            _ASCollectionViewCell frame=(4.0, 698.0, 195.0, 436.3) hidden=0 alpha=1.00
+                              UIView frame=(4.0, 698.0, 195.0, 436.3) hidden=0 alpha=1.00
+                                _ASDisplayView frame=(4.0, 698.0, 195.0, 436.3) hidden=0 alpha=1.00 id=pin-wrapper-cell-node label= traits=0x0
+                                  _ASDisplayView frame=(4.0, 698.0, 195.0, 436.3) hidden=0 alpha=1.00 id=pin-grid-view label=Pin 來自 wallpaperize.cc, 標題：iPhone 17 Concept Wallpapers (Pro Max, Ultra, Air Ideas - Geometric) traits=0x0
+                                    _ASDisplayView frame=(4.0, 698.0, 195.0, 409.0) hidden=0 alpha=1.00
+                                      _ASDisplayView frame=(4.0, 698.0, 195.0, 409.0) hidden=0 alpha=1.00
+                            _ASCollectionViewCell frame=(203.0, 707.3, 195.0, 372.3) hidden=0 alpha=1.00
+                              UIView frame=(203.0, 707.3, 195.0, 372.3) hidden=0 alpha=1.00
+                                _ASDisplayView frame=(203.0, 707.3, 195.0, 372.3) hidden=0 alpha=1.00 id=pin-wrapper-cell-node label= traits=0x0
+                                  _ASDisplayView frame=(203.0, 707.3, 195.0, 372.3) hidden=0 alpha=1.00 id=pin-grid-view label=Pin 來自 SagXsag, 標題：Liquid clouds traits=0x0
+                                    _ASDisplayView frame=(203.0, 707.3, 195.0, 345.0) hidden=0 alpha=1.00
+                                      _ASDisplayView frame=(203.0, 707.3, 195.0, 345.0) hidden=0 alpha=1.00 id=story-pin-page-render label= traits=0x0
+                                        _ASDisplayView frame=(203.0, 707.3, 0.0, 0.0) hidden=0 alpha=1.00
+                                        _ASDisplayView frame=(203.0, 707.3, 195.0, 345.0) hidden=0 alpha=1.00
+                            _UITouchPassthroughView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+                      UIView frame=(402.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+            _UIFloatingBarContainerView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+              _TtGC5UIKitP10$1969f286422FloatingBarHostingViewVS_20FloatingBarContainer_ frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+          _ASDisplayView frame=(0.0, 788.0, 402.0, 86.0) hidden=1 alpha=1.00
+            _ASDisplayView frame=(0.0, 786.0, 402.0, 88.0) hidden=0 alpha=1.00
+            _ASDisplayView frame=(115.0, 788.0, 52.0, 52.0) hidden=0 alpha=1.00 id=tab-bar-button-home label=首頁 traits=0x9
+            _ASDisplayView frame=(175.0, 788.0, 52.0, 52.0) hidden=0 alpha=1.00 id=tab-bar-button-search label=搜尋 traits=0x1
+            _ASDisplayView frame=(235.0, 788.0, 52.0, 52.0) hidden=0 alpha=1.00 id=tab-bar-button-profile label=已儲存 traits=0x1
+  UITabBar frame=(12.0, 786.0, 378.0, 78.0) hidden=0 alpha=1.00
+    UIKit._UITabBarItemPlatterView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00
+      _TtCC5UIKit32_UITabBarVisualProvider_FloatingP33_3C6E5A7AE2316B749C88F887559DAAB619SelectedContentView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00
+        _UITabButton frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+          UIImageView frame=(94.3, 797.0, 41.3, 34.7) hidden=0 alpha=1.00
+          _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(115.0, 835.7, 0.0, 0.0) hidden=0 alpha=1.00
+        _UITabButton frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+          UIImageView frame=(184.0, 798.3, 34.3, 32.3) hidden=0 alpha=1.00
+          _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(201.0, 835.7, 0.0, 0.0) hidden=0 alpha=1.00
+        _UITabButton frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+          UIImageView frame=(272.3, 796.7, 29.3, 35.3) hidden=0 alpha=1.00
+          _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(287.0, 835.7, 0.0, 0.0) hidden=0 alpha=1.00
+      _UILiquidLensView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+        UIView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+          _UITabSelectionView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+          _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB2714ClearGlassView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+            UIView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+              _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB277SDFView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+                _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB2714SDFElementView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+              _UIPortalView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+            UIView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+      _TtCC5UIKit20_UITabBarPlatterViewP33_022AA364308030F4627162921FD6D31A11ContentView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00
+        _UITabButton frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+          UIImageView frame=(94.3, 797.0, 41.3, 34.7) hidden=0 alpha=1.00
+          _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(115.0, 835.7, 0.0, 0.0) hidden=0 alpha=1.00
+        _UITabButton frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+          UIImageView frame=(184.0, 798.3, 34.3, 32.3) hidden=0 alpha=1.00
+          _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(201.0, 835.7, 0.0, 0.0) hidden=0 alpha=1.00
+        _UITabButton frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+          UIImageView frame=(272.3, 796.7, 29.3, 35.3) hidden=0 alpha=1.00
+          _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(287.0, 835.7, 0.0, 0.0) hidden=0 alpha=1.00
+      _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB2711DestOutView frame=(64.0, 786.0, 94.0, 49.0) hidden=0 alpha=1.00
+      _TtCC5UIKit20_UITabBarPlatterViewP33_022AA364308030F4627162921FD6D31A18BadgeContainerView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00
 
-WINDOW PIWindow bounds=(0.0, 0.0, 402.0, 874.0) safeBottom=34.0 root=CBLRootViewController
-PIWindow frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-  gesture=_UISystemGestureGateGestureRecognizer state=0 actions=(
-)
-  gesture=_UISystemGestureGateGestureRecognizer state=0 actions=(
-)
-  gesture=_UIHomeAffordanceGateGestureRecognizer state=0 actions=(
-)
-  gesture=UITapGestureRecognizer state=0 actions=(
-)
-  gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-  gesture=_UIFlexInteractionPanGestureRecognizer state=0 actions=(
-)
-  gesture=_UIFlexInteractionPanGestureRecognizer state=0 actions=(
-)
-  gesture=_UIDoubleTapInteractionGestureRecognizer state=0 actions=(
-)
-  UITransitionView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-    UIDropShadowView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-      gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-      UIView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-        _UIPageViewControllerContentView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-          gesture=UIPanGestureRecognizer state=0 actions=(
-    "_handleEndedTouches:withFinalStateAdjustments:"
-)
-          gesture=UITapGestureRecognizer state=0 actions=(
-)
-          UILayoutContainerView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-            gesture=_UIParallaxTransitionPanGestureRecognizer state=0 actions=(
-)
-            gesture=_UIParallaxTransitionPanGestureRecognizer state=0 actions=(
-)
-            gesture=UIScreenEdgePanGestureRecognizer state=0 actions=(
-)
-            UINavigationTransitionView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-              UIViewControllerWrapperView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-                _ASDisplayView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-                  accessibility label=動態選擇器 identifier= value= traits=0x0
-                  _UIPageViewControllerContentView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-                    _UIQueuingScrollView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-                      gesture=UIScrollViewDelayedTouchesBeganGestureRecognizer state=0 actions=(
-)
-                      gesture=UIScrollViewPanGestureRecognizer state=0 actions=(
-    "_handleCaughtDeceleratingScrollViewWithEvent:"
-)
-                      gesture=UIScrollViewKnobLongPressGestureRecognizer state=0 actions=(
-)
-                      gesture=UIScrollViewKnobLongPressGestureRecognizer state=0 actions=(
-)
-                      gesture=UIHoverGestureRecognizer state=0 actions=(
-)
-                      gesture=_UIDragAutoScrollGestureRecognizer state=0 actions=(
-)
-                      gesture=_UIPressGestureRecognizer state=0 actions=(
-)
-                      gesture=UIScrollViewPagingSwipeGestureRecognizer state=0 actions=(
-)
-                      UIView frame=(-402.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-                      UIView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-                        _ASDisplayView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-                          ASCollectionView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-                            accessibility label= identifier=home-feed-collection-view value= traits=0x0
-                            gesture=UIScrollViewDelayedTouchesBeganGestureRecognizer state=0 actions=(
-)
-                            gesture=UIScrollViewPanGestureRecognizer state=0 actions=(
-    "_handleCaughtDeceleratingScrollViewWithEvent:"
-)
-                            gesture=UIScrollViewKnobLongPressGestureRecognizer state=0 actions=(
-)
-                            gesture=UIScrollViewKnobLongPressGestureRecognizer state=0 actions=(
-)
-                            gesture=UIHoverGestureRecognizer state=0 actions=(
-)
-                            gesture=_UIDragAutoScrollGestureRecognizer state=0 actions=(
-)
-                            gesture=_UIPressGestureRecognizer state=0 actions=(
-)
-                            gesture=_UIMultiSelectOneFingerPanGesture state=0 actions=(
-)
-                            gesture=UITapGestureRecognizer state=0 actions=(
-)
-                            gesture=UIPanGestureRecognizer state=0 actions=(
-    "_handleEndedTouches:withFinalStateAdjustments:"
-)
-                            gesture=_UISingleFingerTapExtensionGesture state=0 actions=(
-)
-                            gesture=UIHoverGestureRecognizer state=0 actions=(
-)
-                            gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-                            gesture=UITapGestureRecognizer state=0 actions=(
-)
-                            gesture=_UIFocusSelectObserverGestureRecognizer state=0 actions=(
-)
-                            _UITouchPassthroughView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-                            _ASCollectionViewCell frame=(4.0, 166.0, 195.0, 427.0) hidden=0 alpha=1.00 interaction=1
-                              UIView frame=(4.0, 166.0, 195.0, 427.0) hidden=0 alpha=1.00 interaction=1
-                                gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-                                _ASDisplayView frame=(4.0, 166.0, 195.0, 427.0) hidden=0 alpha=1.00 interaction=1
-                                  accessibility label= identifier=pin-wrapper-cell-node value= traits=0x0
-                                  _ASDisplayView frame=(4.0, 166.0, 195.0, 427.0) hidden=0 alpha=1.00 interaction=1
-                                    accessibility label=Pin identifier=pin-grid-view value= traits=0x0
-                                    gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-                                    gesture=PINMappingGestureRecognizer state=0 actions=(
-)
-                                    _ASDisplayView frame=(4.0, 166.0, 195.0, 409.0) hidden=0 alpha=1.00 interaction=1
-                                      _ASDisplayView frame=(4.0, 166.0, 195.0, 409.0) hidden=0 alpha=1.00 interaction=0
-                                    _ASDisplayView frame=(181.0, 578.0, 12.0, 12.0) hidden=0 alpha=1.00 interaction=1
-                                      _ASDisplayView frame=(181.0, 578.0, 12.0, 12.0) hidden=0 alpha=1.00 interaction=1
-                                        accessibility label=更多選項 identifier=grid-cell-more-elipse-button value= traits=0x1
-                                        _ASDisplayView frame=(181.0, 578.0, 12.0, 12.0) hidden=0 alpha=1.00 interaction=1
-                            _ASCollectionViewCell frame=(203.0, 317.0, 195.0, 436.3) hidden=0 alpha=1.00 interaction=1
-                              UIView frame=(203.0, 317.0, 195.0, 436.3) hidden=0 alpha=1.00 interaction=1
-                                gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-                                _ASDisplayView frame=(203.0, 317.0, 195.0, 436.3) hidden=0 alpha=1.00 interaction=1
-                                  accessibility label= identifier=pin-wrapper-cell-node value= traits=0x0
-                                  _ASDisplayView frame=(203.0, 317.0, 195.0, 436.3) hidden=0 alpha=1.00 interaction=1
-                                    accessibility label=Pin, 標題：Gradient mobile wallpaper identifier=pin-grid-view value= traits=0x0
-                                    gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-                                    gesture=PINMappingGestureRecognizer state=0 actions=(
-)
-                                    _ASDisplayView frame=(203.0, 317.0, 195.0, 409.0) hidden=0 alpha=1.00 interaction=1
-                                      _ASDisplayView frame=(203.0, 317.0, 195.0, 409.0) hidden=0 alpha=1.00 interaction=0
-                                    _ASDisplayView frame=(209.0, 732.0, 165.0, 13.3) hidden=0 alpha=1.00 interaction=1
-                                      _ASDisplayView frame=(209.0, 732.0, 165.0, 13.3) hidden=0 alpha=1.00 interaction=0
-                                        accessibility label=Gradient mobile wallpaper identifier= value= traits=0x40
-                                    _ASDisplayView frame=(380.0, 733.0, 12.0, 12.0) hidden=0 alpha=1.00 interaction=1
-                                      _ASDisplayView frame=(380.0, 733.0, 12.0, 12.0) hidden=0 alpha=1.00 interaction=1
-                                        accessibility label=更多選項 identifier=grid-cell-more-elipse-button value= traits=0x1
-                                        _ASDisplayView frame=(380.0, 733.0, 12.0, 12.0) hidden=0 alpha=1.00 interaction=1
-                            _ASCollectionViewCell frame=(4.0, 597.0, 195.0, 298.3) hidden=0 alpha=1.00 interaction=1
-                              UIView frame=(4.0, 597.0, 195.0, 298.3) hidden=0 alpha=1.00 interaction=1
-                                gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-                                _ASDisplayView frame=(4.0, 597.0, 195.0, 298.3) hidden=0 alpha=1.00 interaction=1
-                                  accessibility label= identifier=pin-wrapper-cell-node value= traits=0x0
-                                  _ASDisplayView frame=(4.0, 597.0, 195.0, 298.3) hidden=0 alpha=1.00 interaction=1
-                                    accessibility label=輪播 Pin 來自 instagram.com identifier=pin-grid-view value= traits=0x0
-                                    gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-                                    gesture=PINMappingGestureRecognizer state=0 actions=(
-)
-                                    _ASDisplayView frame=(4.0, 597.0, 195.0, 271.0) hidden=0 alpha=1.00 interaction=1
-                                      ASCollectionView frame=(4.0, 597.0, 195.0, 259.0) hidden=0 alpha=1.00 interaction=1
-                                        gesture=UIScrollViewDelayedTouchesBeganGestureRecognizer state=0 actions=(
-)
-                                        gesture=UIScrollViewPanGestureRecognizer state=0 actions=(
-    "_handleCaughtDeceleratingScrollViewWithEvent:"
-)
-                                        gesture=UIScrollViewKnobLongPressGestureRecognizer state=0 actions=(
-)
-                                        gesture=UIScrollViewKnobLongPressGestureRecognizer state=0 actions=(
-)
-                                        gesture=UIHoverGestureRecognizer state=0 actions=(
-)
-                                        gesture=_UIDragAutoScrollGestureRecognizer state=0 actions=(
-)
-                                        gesture=_UIPressGestureRecognizer state=0 actions=(
-)
-                                        gesture=_UIMultiSelectOneFingerPanGesture state=0 actions=(
-)
-                                        gesture=UITapGestureRecognizer state=0 actions=(
-)
-                                        gesture=UIPanGestureRecognizer state=0 actions=(
-    "_handleEndedTouches:withFinalStateAdjustments:"
-)
-                                        gesture=_UISingleFingerTapExtensionGesture state=0 actions=(
-)
-                                        gesture=UIHoverGestureRecognizer state=0 actions=(
-)
-                                        gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-                                        gesture=UITapGestureRecognizer state=0 actions=(
-)
-                                        gesture=_UIFocusSelectObserverGestureRecognizer state=0 actions=(
-)
-                                        gesture=UIScrollViewPagingSwipeGestureRecognizer state=0 actions=(
-)
-                                        _ASCollectionViewCell frame=(4.0, 597.0, 195.0, 259.0) hidden=0 alpha=1.00 interaction=1
-                                          UIView frame=(4.0, 597.0, 195.0, 259.0) hidden=0 alpha=1.00 interaction=1
-                                            gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-                                            _ASDisplayView frame=(4.0, 597.0, 195.0, 259.0) hidden=0 alpha=1.00 interaction=1
-                                              accessibility label= identifier=carousel-page-node-accessibility-identifier-0 value= traits=0x0
-                                              _ASDisplayView frame=(4.0, 597.0, 195.0, 259.0) hidden=0 alpha=1.00 interaction=1
-                                                accessibility label= identifier=pin-image value= traits=0x0
-                                                gesture=UITapGestureRecognizer state=0 actions=(
-)
-                                      PINFlexiblePageControlView frame=(65.7, 860.0, 72.0, 10.0) hidden=0 alpha=1.00 interaction=0
-                                        accessibility label= identifier=flexible-page-control value= traits=0x0
-                                        UIScrollView frame=(65.7, 860.0, 72.0, 10.0) hidden=0 alpha=1.00 interaction=0
-                                          gesture=UIScrollViewDelayedTouchesBeganGestureRecognizer state=0 actions=(
-)
-                                          gesture=UIScrollViewPanGestureRecognizer state=0 actions=(
-    "_handleCaughtDeceleratingScrollViewWithEvent:"
-)
-                                          gesture=UIScrollViewKnobLongPressGestureRecognizer state=0 actions=(
-)
-                                          gesture=UIScrollViewKnobLongPressGestureRecognizer state=0 actions=(
-)
-                                          gesture=UIHoverGestureRecognizer state=0 actions=(
-)
-                                          gesture=_UIDragAutoScrollGestureRecognizer state=0 actions=(
-)
-                                          gesture=_UIPressGestureRecognizer state=0 actions=(
-)
-                                          PINPageControlItemView frame=(53.7, 860.0, 12.0, 10.0) hidden=0 alpha=1.00 interaction=1
-                                            UIView frame=(56.7, 862.0, 6.0, 6.0) hidden=0 alpha=1.00 interaction=1
-                                          PINPageControlItemView frame=(65.7, 860.0, 12.0, 10.0) hidden=0 alpha=1.00 interaction=1
-                                            UIView frame=(68.7, 862.0, 6.0, 6.0) hidden=0 alpha=1.00 interaction=1
-                                          PINPageControlItemView frame=(77.7, 860.0, 12.0, 10.0) hidden=0 alpha=1.00 interaction=1
-                                            UIView frame=(80.7, 862.0, 6.0, 6.0) hidden=0 alpha=1.00 interaction=1
-                                          PINPageControlItemView frame=(89.7, 860.0, 12.0, 10.0) hidden=0 alpha=1.00 interaction=1
-                                            UIView frame=(92.7, 862.0, 6.0, 6.0) hidden=0 alpha=1.00 interaction=1
-                                          PINPageControlItemView frame=(101.7, 860.0, 12.0, 10.0) hidden=0 alpha=1.00 interaction=1
-                                            UIView frame=(104.7, 862.0, 6.0, 6.0) hidden=0 alpha=1.00 interaction=1
-                                          PINPageControlItemView frame=(113.7, 860.0, 12.0, 10.0) hidden=0 alpha=1.00 interaction=1
-                                            UIView frame=(116.7, 862.0, 6.0, 6.0) hidden=0 alpha=1.00 interaction=1
-                                          PINPageControlItemView frame=(125.7, 860.0, 12.0, 10.0) hidden=0 alpha=1.00 interaction=1
-                                            UIView frame=(128.7, 862.0, 6.0, 6.0) hidden=0 alpha=1.00 interaction=1
-                                          _UIScrollViewScrollIndicator frame=(131.7, 831.0, 3.0, 36.0) hidden=0 alpha=0.00 interaction=1
-                                            gesture=_UIPointerInteractionHoverGestureRecognizer state=0 actions=(
-)
-                                            gesture=_UIPointerInteractionHoverGestureRecognizer state=0 actions=(
-)
-                                            gesture=_UIPointerInteractionPressGestureRecognizer state=0 actions=(
-)
-                                            UIView frame=(131.7, 831.0, 3.0, 36.0) hidden=0 alpha=1.00 interaction=1
-                                    _ASDisplayView frame=(10.0, 874.0, 165.0, 13.3) hidden=0 alpha=1.00 interaction=1
-                                      _ASDisplayView frame=(10.0, 874.0, 165.0, 13.3) hidden=0 alpha=1.00 interaction=0
-                                        accessibility label=Let’s go girlssssss 💪🏽🔥
-
-Using the 5kg weighted ring from @onyx.wellbeing 
-Wearing: @adanola identifier= value= traits=0x40
-                            _ASCollectionViewCell frame=(203.0, 757.3, 195.0, 426.0) hidden=0 alpha=1.00 interaction=1
-                              UIView frame=(203.0, 757.3, 195.0, 426.0) hidden=0 alpha=1.00 interaction=1
-                                gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-                                _ASDisplayView frame=(203.0, 757.3, 195.0, 426.0) hidden=0 alpha=1.00 interaction=1
-                                  accessibility label= identifier=pin-wrapper-cell-node value= traits=0x0
-                                  _ASDisplayView frame=(203.0, 757.3, 195.0, 426.0) hidden=0 alpha=1.00 interaction=1
-                                    accessibility label=Pin identifier=pin-grid-view value= traits=0x0
-                                    gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-                                    gesture=PINMappingGestureRecognizer state=0 actions=(
-)
-                                    _ASDisplayView frame=(203.0, 757.3, 195.0, 408.0) hidden=0 alpha=1.00 interaction=1
-                                      _ASDisplayView frame=(203.0, 757.3, 195.0, 408.0) hidden=0 alpha=1.00 interaction=0
-                            _UITouchPassthroughView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-                      UIView frame=(402.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-            _UIFloatingBarContainerView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-              _TtGC5UIKitP10$1969f286422FloatingBarHostingViewVS_20FloatingBarContainer_ frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-                gesture=_UIPointerInteractionHoverGestureRecognizer state=0 actions=(
-)
-                gesture=_UIPointerInteractionHoverGestureRecognizer state=0 actions=(
-)
-                gesture=_UIPointerInteractionPressGestureRecognizer state=0 actions=(
-)
-          _ASDisplayView frame=(0.0, 788.0, 402.0, 86.0) hidden=0 alpha=1.00 interaction=1
-            gesture=UILongPressGestureRecognizer state=0 actions=(
-)
-            _ASDisplayView frame=(0.0, 786.0, 402.0, 88.0) hidden=0 alpha=1.00 interaction=1
-            _ASDisplayView frame=(115.0, 788.0, 52.0, 52.0) hidden=0 alpha=1.00 interaction=1
-              accessibility label=首頁 identifier=tab-bar-button-home value= traits=0x9
-    runtime[0] _ASDisplayView
-      _ASDisplayView accessibilityActivate
-      _ASDisplayView actionForLayer:forKey:
-      _ASDisplayView touchesBegan:withEvent:
-      _ASDisplayView touchesMoved:withEvent:
-      _ASDisplayView touchesEnded:withEvent:
-      _ASDisplayView touchesCancelled:withEvent:
-      _ASDisplayView __forwardTouchesBegan:withEvent:
-      _ASDisplayView __forwardTouchesMoved:withEvent:
-      _ASDisplayView __forwardTouchesEnded:withEvent:
-      _ASDisplayView __forwardTouchesCancelled:withEvent:
-      _ASDisplayView canPerformAction:withSender:
-      _ASDisplayView forwardingTargetForSelector:
-    runtime[1] _ASDisplayView
-      _ASDisplayView accessibilityActivate
-      _ASDisplayView actionForLayer:forKey:
-      _ASDisplayView touchesBegan:withEvent:
-      _ASDisplayView touchesMoved:withEvent:
-      _ASDisplayView touchesEnded:withEvent:
-      _ASDisplayView touchesCancelled:withEvent:
-      _ASDisplayView __forwardTouchesBegan:withEvent:
-      _ASDisplayView __forwardTouchesMoved:withEvent:
-      _ASDisplayView __forwardTouchesEnded:withEvent:
-      _ASDisplayView __forwardTouchesCancelled:withEvent:
-      _ASDisplayView canPerformAction:withSender:
-      _ASDisplayView forwardingTargetForSelector:
-    runtime[2] _UIPageViewControllerContentView
-    runtime[3] UIView
-    runtime[4] UIDropShadowView
-      UIDropShadowView contentTouchInsets
-      UIDropShadowView setContentTouchInsets:
-      UIDropShadowView _grabberPrimaryAction
-    runtime[5] UITransitionView
-      UITransitionView ignoreDirectTouchEvents
-      UITransitionView ignoresInteractionEvents
-      UITransitionView setIgnoreDirectTouchEvents:
-      UITransitionView setIgnoresInteractionEvents:
-            _ASDisplayView frame=(175.0, 788.0, 52.0, 52.0) hidden=0 alpha=1.00 interaction=1
-              accessibility label=搜尋 identifier=tab-bar-button-search value= traits=0x1
-    runtime[0] _ASDisplayView
-      _ASDisplayView accessibilityActivate
-      _ASDisplayView actionForLayer:forKey:
-      _ASDisplayView touchesBegan:withEvent:
-      _ASDisplayView touchesMoved:withEvent:
-      _ASDisplayView touchesEnded:withEvent:
-      _ASDisplayView touchesCancelled:withEvent:
-      _ASDisplayView __forwardTouchesBegan:withEvent:
-      _ASDisplayView __forwardTouchesMoved:withEvent:
-      _ASDisplayView __forwardTouchesEnded:withEvent:
-      _ASDisplayView __forwardTouchesCancelled:withEvent:
-      _ASDisplayView canPerformAction:withSender:
-      _ASDisplayView forwardingTargetForSelector:
-    runtime[1] _ASDisplayView
-      _ASDisplayView accessibilityActivate
-      _ASDisplayView actionForLayer:forKey:
-      _ASDisplayView touchesBegan:withEvent:
-      _ASDisplayView touchesMoved:withEvent:
-      _ASDisplayView touchesEnded:withEvent:
-      _ASDisplayView touchesCancelled:withEvent:
-      _ASDisplayView __forwardTouchesBegan:withEvent:
-      _ASDisplayView __forwardTouchesMoved:withEvent:
-      _ASDisplayView __forwardTouchesEnded:withEvent:
-      _ASDisplayView __forwardTouchesCancelled:withEvent:
-      _ASDisplayView canPerformAction:withSender:
-      _ASDisplayView forwardingTargetForSelector:
-    runtime[2] _UIPageViewControllerContentView
-    runtime[3] UIView
-    runtime[4] UIDropShadowView
-      UIDropShadowView contentTouchInsets
-      UIDropShadowView setContentTouchInsets:
-      UIDropShadowView _grabberPrimaryAction
-    runtime[5] UITransitionView
-      UITransitionView ignoreDirectTouchEvents
-      UITransitionView ignoresInteractionEvents
-      UITransitionView setIgnoreDirectTouchEvents:
-      UITransitionView setIgnoresInteractionEvents:
-            _ASDisplayView frame=(235.0, 788.0, 52.0, 52.0) hidden=0 alpha=1.00 interaction=1
-              accessibility label=已儲存 identifier=tab-bar-button-profile value= traits=0x1
-    runtime[0] _ASDisplayView
-      _ASDisplayView accessibilityActivate
-      _ASDisplayView actionForLayer:forKey:
-      _ASDisplayView touchesBegan:withEvent:
-      _ASDisplayView touchesMoved:withEvent:
-      _ASDisplayView touchesEnded:withEvent:
-      _ASDisplayView touchesCancelled:withEvent:
-      _ASDisplayView __forwardTouchesBegan:withEvent:
-      _ASDisplayView __forwardTouchesMoved:withEvent:
-      _ASDisplayView __forwardTouchesEnded:withEvent:
-      _ASDisplayView __forwardTouchesCancelled:withEvent:
-      _ASDisplayView canPerformAction:withSender:
-      _ASDisplayView forwardingTargetForSelector:
-    runtime[1] _ASDisplayView
-      _ASDisplayView accessibilityActivate
-      _ASDisplayView actionForLayer:forKey:
-      _ASDisplayView touchesBegan:withEvent:
-      _ASDisplayView touchesMoved:withEvent:
-      _ASDisplayView touchesEnded:withEvent:
-      _ASDisplayView touchesCancelled:withEvent:
-      _ASDisplayView __forwardTouchesBegan:withEvent:
-      _ASDisplayView __forwardTouchesMoved:withEvent:
-      _ASDisplayView __forwardTouchesEnded:withEvent:
-      _ASDisplayView __forwardTouchesCancelled:withEvent:
-      _ASDisplayView canPerformAction:withSender:
-      _ASDisplayView forwardingTargetForSelector:
-    runtime[2] _UIPageViewControllerContentView
-    runtime[3] UIView
-    runtime[4] UIDropShadowView
-      UIDropShadowView contentTouchInsets
-      UIDropShadowView setContentTouchInsets:
-      UIDropShadowView _grabberPrimaryAction
-    runtime[5] UITransitionView
-      UITransitionView ignoreDirectTouchEvents
-      UITransitionView ignoresInteractionEvents
-      UITransitionView setIgnoreDirectTouchEvents:
-      UITransitionView setIgnoresInteractionEvents:
-  PGBFixedTabBar frame=(12.0, 786.0, 378.0, 78.0) hidden=0 alpha=1.00 interaction=1
-    gesture=_UIContinuousSelectionGestureRecognizer state=0 actions=(
-)
-    gesture=_UIPointerInteractionHoverGestureRecognizer state=0 actions=(
-)
-    gesture=_UIPointerInteractionHoverGestureRecognizer state=0 actions=(
-)
-    gesture=_UIPointerInteractionPressGestureRecognizer state=0 actions=(
-)
-    UIKit._UITabBarItemPlatterView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00 interaction=1
-      _TtCC5UIKit32_UITabBarVisualProvider_FloatingP33_3C6E5A7AE2316B749C88F887559DAAB619SelectedContentView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00 interaction=1
-        _UITabButton frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-          control _UITabButton enabled=1 selected=1 actions={
-          }
-          UIImageView frame=(98.3, 793.7, 33.3, 28.0) hidden=0 alpha=1.00 interaction=0
-          _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=0
-            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(105.0, 822.7, 20.0, 12.0) hidden=0 alpha=1.00 interaction=0
-        _UITabButton frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-          control _UITabButton enabled=1 selected=0 actions={
-          }
-          UIImageView frame=(187.3, 794.0, 27.7, 27.0) hidden=0 alpha=1.00 interaction=0
-          _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=0
-            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(191.0, 822.7, 20.0, 12.0) hidden=0 alpha=1.00 interaction=0
-        _UITabButton frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-          control _UITabButton enabled=1 selected=0 actions={
-          }
-          UIImageView frame=(275.0, 793.0, 24.3, 29.0) hidden=0 alpha=1.00 interaction=0
-          _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=0
-            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(272.0, 822.7, 30.0, 12.0) hidden=0 alpha=1.00 interaction=0
-      _UILiquidLensView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-        UIView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=0
-          _UITabSelectionView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-          _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB2714ClearGlassView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-            UIView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-              _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB277SDFView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-                _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB2714SDFElementView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-              _UIPortalView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-            UIView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-      _TtCC5UIKit20_UITabBarPlatterViewP33_022AA364308030F4627162921FD6D31A11ContentView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00 interaction=1
-        _UITabButton frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-          control _UITabButton enabled=1 selected=1 actions={
-          }
-          UIImageView frame=(98.3, 793.7, 33.3, 28.0) hidden=0 alpha=1.00 interaction=0
-          _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=0
-            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(105.0, 822.7, 20.0, 12.0) hidden=0 alpha=1.00 interaction=0
-        _UITabButton frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-          control _UITabButton enabled=1 selected=0 actions={
-          }
-          UIImageView frame=(187.3, 794.0, 27.7, 27.0) hidden=0 alpha=1.00 interaction=0
-          _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=0
-            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(191.0, 822.7, 20.0, 12.0) hidden=0 alpha=1.00 interaction=0
-        _UITabButton frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=1
-          control _UITabButton enabled=1 selected=0 actions={
-          }
-          UIImageView frame=(275.0, 793.0, 24.3, 29.0) hidden=0 alpha=1.00 interaction=0
-          _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=0
-            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(272.0, 822.7, 30.0, 12.0) hidden=0 alpha=1.00 interaction=0
-      _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB2711DestOutView frame=(64.0, 786.0, 94.0, 49.0) hidden=0 alpha=1.00 interaction=0
-      _TtCC5UIKit20_UITabBarPlatterViewP33_022AA364308030F4627162921FD6D31A18BadgeContainerView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00 interaction=0
-
-WINDOW UITextEffectsWindow bounds=(0.0, 0.0, 402.0, 874.0) safeBottom=34.0 root=UITrackingElementWindowController
-UITextEffectsWindow frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-  gesture=_UIHomeAffordanceGateGestureRecognizer state=0 actions=(
-)
-  gesture=UITapGestureRecognizer state=0 actions=(
-)
-  UITrackingWindowView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-    UIKeyboardItemContainerView frame=(0.0, 874.0, 402.0, 0.0) hidden=0 alpha=1.00 interaction=1
-    UIEditingOverlayGestureView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 interaction=1
-      gesture=_UIKBUndoGestureObserver state=0 actions=(
-)
+LOG
+loaded (step 1)
+original container _ASDisplayView frame={{0, 788}, {402, 86}}
+installed native bar (step 1)
+toggled OFF (original bar restored)
+toggled ON
+toggled OFF (original bar restored)
+toggled ON
