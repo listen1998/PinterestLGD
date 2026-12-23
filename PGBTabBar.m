@@ -185,7 +185,8 @@ static NSURL *PGBIconCacheURL(NSString *key) {
     NSURL *docs = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory
                                                        inDomains:NSUserDomainMask].firstObject;
     if (!docs) return nil;
-    NSURL *dir = [docs URLByAppendingPathComponent:@"PGBIcons" isDirectory:YES];
+    // v2: v1 cached white-background squares; do not reuse them.
+    NSURL *dir = [docs URLByAppendingPathComponent:@"PGBIcons2" isDirectory:YES];
     [NSFileManager.defaultManager createDirectoryAtURL:dir
                            withIntermediateDirectories:YES attributes:nil error:nil];
     return [dir URLByAppendingPathComponent:[key stringByAppendingPathExtension:@"png"]];
@@ -204,7 +205,53 @@ static UIImage *PGBCropToContent(UIImage *image) {
                                                  kCGImageAlphaPremultipliedLast);
     if (!context) { free(pixels); return nil; }
     CGContextDrawImage(context, CGRectMake(0, 0, width, height), cgImage);
+
+    // The original buttons are opaque (white in light mode), so alpha
+    // cropping alone keeps a white square with a tiny glyph inside.
+    // Flood-fill from the edges and clear background-coloured pixels that
+    // are connected to the border; enclosed artwork (the white glyph
+    // inside the black selected pill, an avatar) is preserved.
+    size_t corners[4] = {0, width - 1, (height - 1) * width, height * width - 1};
+    int bgR = 0, bgG = 0, bgB = 0;
+    for (int i = 0; i < 4; i++) {
+        bgR += pixels[corners[i] * 4];
+        bgG += pixels[corners[i] * 4 + 1];
+        bgB += pixels[corners[i] * 4 + 2];
+    }
+    bgR /= 4; bgG /= 4; bgB /= 4;
+    uint8_t *visited = calloc(width * height, 1);
+    size_t *stack = malloc((width * height * 4 + width * 2 + height * 2) * sizeof(size_t));
+    if (visited && stack) {
+        size_t stackCount = 0;
+        for (size_t x = 0; x < width; x++) {
+            stack[stackCount++] = x;
+            stack[stackCount++] = (height - 1) * width + x;
+        }
+        for (size_t y = 0; y < height; y++) {
+            stack[stackCount++] = y * width;
+            stack[stackCount++] = y * width + width - 1;
+        }
+        while (stackCount > 0) {
+            size_t index = stack[--stackCount];
+            if (visited[index]) continue;
+            visited[index] = 1;
+            uint8_t *pixel = &pixels[index * 4];
+            int dr = (int)pixel[0] - bgR, dg = (int)pixel[1] - bgG, db = (int)pixel[2] - bgB;
+            if (pixel[3] > 8 && dr * dr + dg * dg + db * db > 36 * 36) continue;
+            pixel[0] = pixel[1] = pixel[2] = pixel[3] = 0;
+            size_t x = index % width, y = index / width;
+            if (x > 0) stack[stackCount++] = index - 1;
+            if (x + 1 < width) stack[stackCount++] = index + 1;
+            if (y > 0) stack[stackCount++] = index - width;
+            if (y + 1 < height) stack[stackCount++] = index + width;
+        }
+    }
+    free(visited);
+    free(stack);
+
+    CGImageRef cleared = CGBitmapContextCreateImage(context);
     CGContextRelease(context);
+    if (!cleared) { free(pixels); return nil; }
 
     NSInteger minX = (NSInteger)width, minY = (NSInteger)height, maxX = -1, maxY = -1;
     for (size_t y = 0; y < height; y++) {
@@ -218,13 +265,17 @@ static UIImage *PGBCropToContent(UIImage *image) {
         }
     }
     free(pixels);
-    if (maxX < 0) return nil; // Blank snapshot (hidden/transition); retry later.
+    if (maxX < 0) { // Blank snapshot (hidden/transition); retry later.
+        CGImageRelease(cleared);
+        return nil;
+    }
 
     CGFloat pad = 4;
     CGRect rect = CGRectMake(MAX(minX - pad, 0), MAX(minY - pad, 0),
                              MIN(maxX - minX + 1 + pad * 2, (NSInteger)width),
                              MIN(maxY - minY + 1 + pad * 2, (NSInteger)height));
-    CGImageRef cropped = CGImageCreateWithImageInRect(cgImage, rect);
+    CGImageRef cropped = CGImageCreateWithImageInRect(cleared, rect);
+    CGImageRelease(cleared);
     if (!cropped) return nil;
     UIImage *result = [UIImage imageWithCGImage:cropped scale:image.scale
                                     orientation:image.imageOrientation];
@@ -254,7 +305,7 @@ static UIImage *PGBSnapshotButton(UIView *button) {
         [button drawViewHierarchyInRect:button.bounds afterScreenUpdates:NO];
     }];
     UIImage *cropped = PGBCropToContent(snapshot);
-    return cropped ? PGBResizeToHeight(cropped, 26) : nil;
+    return cropped ? PGBResizeToHeight(cropped, 30) : nil;
 }
 
 static void PGBLoadCachedIcons(void) {
