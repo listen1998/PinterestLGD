@@ -971,6 +971,52 @@ static void PGBPresentSettings(UIWindow *window) {
 
 
 static NSArray<UITabBarItem *> *PGBBuildItems(void) {
+    NSArray<NSString *> *labels = PGBLocalizedTitles();
+    NSMutableArray<UITabBarItem *> *items = [NSMutableArray array];
+    for (NSUInteger i = 0; i < PGBTabIdentifiers().count; i++) {
+        if (i == 2 && PGBExtraButtonsEnabled()) {
+            // Home's top-right two buttons, before Profile so Profile
+            // stays rightmost for its long-press. Titles/icons are
+            // placeholders refined from discovery during sync.
+            NSArray<NSString *> *extraTitles = @[@"通知", @"新建"];
+            NSArray<NSString *> *extraSymbols = @[@"bell", @"plus"];
+            for (NSUInteger slot = 0; slot < 2; slot++) {
+                UIImage *image = [UIImage systemImageNamed:extraSymbols[slot]
+                    withConfiguration:[UIImageSymbolConfiguration
+                        configurationWithPointSize:22 weight:UIImageSymbolWeightSemibold]];
+                UITabBarItem *extra = [[UITabBarItem alloc]
+                    initWithTitle:extraTitles[slot] image:image selectedImage:nil];
+                extra.accessibilityIdentifier =
+                    [NSString stringWithFormat:@"extra-top-%lu", (unsigned long)slot];
+                extra.accessibilityLabel = extraTitles[slot];
+                [items addObject:extra];
+            }
+        }
+        UIImage *image = [PGBDrawIcon(i, UIColor.blackColor)
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+        UIImage *selectedImage = [PGBDrawIcon(i, PGBRedColor())
+            imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+        UITabBarItem *item = [[UITabBarItem alloc] initWithTitle:labels[i]
+                                                           image:image
+                                                   selectedImage:selectedImage];
+        item.accessibilityIdentifier = PGBTabIdentifiers()[i];
+        item.accessibilityLabel = labels[i];
+        [items addObject:item];
+    }
+    return items;
+}
+
+static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
+    UITabBar *bar = [[UITabBar alloc] initWithFrame:PGBBarFrame(window)];
+    bar.tag = PGBBarTag;
+    bar.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
+    bar.itemPositioning = UITabBarItemPositioningFill;
+    // No appearance/background/corner overrides: on iOS 26+ the system
+    // Liquid Glass platter and lens come from the default appearance.
+    bar.tintColor = PGBRedColor();
+    if (@available(iOS 13.0, *)) {
+        bar.unselectedItemTintColor = UIColor.labelColor;
+    }
     NSArray<UITabBarItem *> *items = PGBBuildItems();
     bar.items = items;
     bar.selectedItem = items.firstObject;
