@@ -367,6 +367,75 @@ static void PGBSyncWindow(UIWindow *window, BOOL force);
 
 @end
 
+#pragma mark - Localisation (follows system language)
+
+static NSString *PGBPreferredLanguage(void) {
+    return NSLocale.preferredLanguages.firstObject ?: @"en";
+}
+
+static NSArray<NSString *> *PGBLocalizedTitles(void) {
+    NSString *language = PGBPreferredLanguage();
+    NSDictionary *components = [NSLocale componentsFromLocaleIdentifier:language];
+    NSString *code = components[NSLocaleLanguageCode] ?: @"en";
+    if ([code isEqualToString:@"zh"]) {
+        NSString *script = components[NSLocaleScriptCode];
+        NSString *region = components[NSLocaleCountryCode];
+        BOOL traditional = [script isEqualToString:@"Hant"] ||
+            [@[@"TW", @"HK", @"MO"] containsObject:region];
+        return traditional ? @[@"首頁", @"搜尋", @"我的"] : @[@"首页", @"搜索", @"我的"];
+    }
+    NSDictionary<NSString *, NSArray<NSString *> *> *titles = @{
+        @"en": @[@"Home", @"Search", @"Profile"],
+        @"ja": @[@"ホーム", @"検索", @"プロフィール"],
+        @"ko": @[@"홈", @"검색", @"프로필"],
+        @"es": @[@"Inicio", @"Buscar", @"Perfil"],
+        @"fr": @[@"Accueil", @"Rechercher", @"Profil"],
+        @"de": @[@"Start", @"Suche", @"Profil"],
+        @"pt": @[@"Início", @"Pesquisar", @"Perfil"],
+        @"it": @[@"Home", @"Cerca", @"Profilo"],
+        @"ru": @[@"Главная", @"Поиск", @"Профиль"],
+        @"ar": @[@"الرئيسية", @"بحث", @"الملف الشخصي"],
+        @"hi": @[@"होम", @"खोजें", @"प्रोफ़ाइल"],
+        @"id": @[@"Beranda", @"Cari", @"Profil"],
+        @"th": @[@"หน้าแรก", @"ค้นหา", @"โปรไฟล์"],
+        @"vi": @[@"Trang chủ", @"Tìm kiếm", @"Hồ sơ"],
+        @"tr": @[@"Ana sayfa", @"Ara", @"Profil"],
+        @"nl": @[@"Home", @"Zoeken", @"Profiel"],
+        @"pl": @[@"Strona główna", @"Szukaj", @"Profil"],
+        @"uk": @[@"Головна", @"Пошук", @"Профіль"],
+    };
+    return titles[code] ?: titles[@"en"];
+}
+
+static NSString *PGBLocalizedUIString(NSString *key) {
+    NSString *language = PGBPreferredLanguage();
+    NSString *code = [NSLocale componentsFromLocaleIdentifier:language][NSLocaleLanguageCode] ?: @"en";
+    NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *strings = @{
+        @"on": @{@"zh": @"液态玻璃底栏：开", @"ja": @"Liquid Glassバー：オン",
+                 @"ko": @"리퀴드 글래스 바: 켜짐", @"en": @"Liquid Glass bar: On"},
+        @"off": @{@"zh": @"液态玻璃底栏：关（已恢复原底栏）", @"ja": @"Liquid Glassバー：オフ（元のバーに戻しました）",
+                  @"ko": @"리퀴드 글래스 바: 꺼짐 (원래 바로 복원)", @"en": @"Liquid Glass bar: Off (original restored)"},
+        @"copy": @{@"zh": @"复制报告", @"ja": @"レポートをコピー", @"ko": @"보고서 복사", @"en": @"Copy report"},
+        @"copied": @{@"zh": @"已复制", @"ja": @"コピー済み", @"ko": @"복사됨", @"en": @"Copied"},
+        @"close": @{@"zh": @"关闭", @"ja": @"閉じる", @"ko": @"닫기", @"en": @"Close"},
+    };
+    if ([code isEqualToString:@"zh"]) {
+        NSDictionary *components = [NSLocale componentsFromLocaleIdentifier:language];
+        BOOL traditional = [components[NSLocaleScriptCode] isEqualToString:@"Hant"] ||
+            [@[@"TW", @"HK", @"MO"] containsObject:components[NSLocaleCountryCode]];
+        if (traditional) {
+            NSDictionary<NSString *, NSString *> *hant = @{
+                @"on": @"液態玻璃底欄：開",
+                @"off": @"液態玻璃底欄：關（已恢復原底欄）",
+                @"copy": @"複製報告", @"copied": @"已複製", @"close": @"關閉",
+            };
+            if (hant[key]) return hant[key];
+        }
+    }
+    NSDictionary *byLanguage = strings[key];
+    return byLanguage[code] ?: byLanguage[@"en"] ?: key;
+}
+
 static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
     UITabBar *bar = [[UITabBar alloc] initWithFrame:PGBBarFrame(window)];
     bar.tag = PGBBarTag;
@@ -381,7 +450,7 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
         bar.unselectedItemTintColor = UIColor.labelColor;
     }
 
-    NSArray<NSString *> *labels = @[@"首页", @"搜索", @"我的"];
+    NSArray<NSString *> *labels = PGBLocalizedTitles();
     NSMutableArray<UITabBarItem *> *items = [NSMutableArray array];
     for (NSUInteger i = 0; i < PGBTabIdentifiers().count; i++) {
         UIImage *image = [PGBDrawIcon(i, UIColor.blackColor)
@@ -430,7 +499,7 @@ static void PGBShowReport(UIWindow *window);
     if (self.window) {
         PGBSyncWindow(self.window, YES);
         [self showHUDInWindow:self.window
-                         text:enabled ? @"液態玻璃底欄：開" : @"液態玻璃底欄：關（已恢復原底欄）"];
+                         text:PGBLocalizedUIString(enabled ? @"on" : @"off")];
     }
 }
 
@@ -562,6 +631,16 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     }
     PGBTabDelegate *delegate = objc_getAssociatedObject(window, PGBDelegateKey);
     delegate.hostController = controller;
+
+    // Keep titles in the current system language even if it changed
+    // while the app was running.
+    NSArray<NSString *> *titles = PGBLocalizedTitles();
+    for (NSUInteger i = 0; i < bar.items.count && i < titles.count; i++) {
+        if (![bar.items[i].title isEqualToString:titles[i]]) {
+            bar.items[i].title = titles[i];
+            bar.items[i].accessibilityLabel = titles[i];
+        }
+    }
 
     CGRect frame = PGBBarFrame(window);
     if (!CGRectEqualToRect(bar.frame, frame)) bar.frame = frame;
@@ -704,16 +783,16 @@ static void PGBShowReport(UIWindow *window) {
 
         UIButton *copyButton = [UIButton buttonWithType:UIButtonTypeSystem];
         copyButton.translatesAutoresizingMaskIntoConstraints = NO;
-        [copyButton setTitle:@"复制报告" forState:UIControlStateNormal];
+        [copyButton setTitle:PGBLocalizedUIString(@"copy") forState:UIControlStateNormal];
         [copyButton addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
             UIPasteboard.generalPasteboard.string = report;
-            [copyButton setTitle:@"已复制" forState:UIControlStateNormal];
+            [copyButton setTitle:PGBLocalizedUIString(@"copied") forState:UIControlStateNormal];
         }] forControlEvents:UIControlEventTouchUpInside];
         [sheet.view addSubview:copyButton];
 
         UIButton *closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
         closeButton.translatesAutoresizingMaskIntoConstraints = NO;
-        [closeButton setTitle:@"关闭" forState:UIControlStateNormal];
+        [closeButton setTitle:PGBLocalizedUIString(@"close") forState:UIControlStateNormal];
         __weak UIViewController *weakSheet = sheet;
         [closeButton addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
             [weakSheet dismissViewControllerAnimated:YES completion:nil];
