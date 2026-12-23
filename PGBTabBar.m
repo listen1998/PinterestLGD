@@ -39,6 +39,17 @@ static NSString *const PGBEnabledDefaultsKey = @"PGBEnabled";
 static NSString *const PGBBarStyleDefaultsKey = @"PGBBarStyle"; // 0 standard, 1 floating (legacy)
 static NSString *const PGBExtraButtonsDefaultsKey = @"PGBExtraButtons";
 
+// Forward declarations (cross-section helpers).
+static NSArray<NSString *> *PGBLocalizedTitles(void);
+static NSDictionary<NSString *, NSString *> *PGBExtraTitles(void);
+static NSString *PGBLocalizedUIString(NSString *key);
+static void PGBSyncWindow(UIWindow *window, BOOL force);
+static void PGBPresentSettings(UIWindow *window);
+static NSArray<UITabBarItem *> *PGBBuildItems(void);
+static NSMutableDictionary<NSString *, UIImage *> *PGBCapturedIcons(void);
+static UIImage *PGBCaptureButtonIcon(UIView *button);
+static UIView *PGBFindViewByIdentifier(UIView *view, NSString *identifier);
+
 static NSArray<NSString *> *PGBTabIdentifiers(void) {
     return @[@"tab-bar-button-home", @"tab-bar-button-search", @"tab-bar-button-profile"];
 }
