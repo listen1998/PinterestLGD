@@ -37,6 +37,7 @@ static const NSInteger PGBBarTag = 0x504742; // "PGB"
 static NSString *const PGBVersion = @"1.0.0";
 static NSString *const PGBEnabledDefaultsKey = @"PGBEnabled";
 static NSString *const PGBBarStyleDefaultsKey = @"PGBBarStyle"; // 0 standard, 1 floating (legacy)
+static NSString *const PGBExtraButtonsDefaultsKey = @"PGBExtraButtons";
 
 static NSArray<NSString *> *PGBTabIdentifiers(void) {
     return @[@"tab-bar-button-home", @"tab-bar-button-search", @"tab-bar-button-profile"];
@@ -87,6 +88,22 @@ static NSInteger PGBBarStyle(void) {
 
 static void PGBSetBarStyle(NSInteger style) {
     [NSUserDefaults.standardUserDefaults setInteger:style forKey:PGBBarStyleDefaultsKey];
+}
+
+static BOOL PGBExtraButtonsEnabled(void) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    if (![defaults objectForKey:PGBExtraButtonsDefaultsKey]) return YES;
+    return [defaults boolForKey:PGBExtraButtonsDefaultsKey];
+}
+
+static void PGBSetExtraButtonsEnabled(BOOL enabled) {
+    [NSUserDefaults.standardUserDefaults setBool:enabled forKey:PGBExtraButtonsDefaultsKey];
+}
+
+static void PGBRestoreDefaultSettings(void) {
+    PGBSetBarStyle(0);
+    PGBSetExtraButtonsEnabled(YES);
+    PGBSetEnabled(YES);
 }
 
 #pragma mark - Host controller access (all dynamic, no private headers)
@@ -428,6 +445,79 @@ static BOOL PGBActivateOriginalTabButton(UIWindow *window, NSString *identifier)
     return activated;
 }
 
+
+#pragma mark - Home top-right buttons (extra tab items)
+
+static void PGBCollectTopRightButtons(UIView *view, UIWindow *window,
+                                      NSMutableArray<UIView *> *out) {
+    for (UIView *subview in view.subviews) {
+        if (subview.hidden || subview.alpha < 0.01 || subview.tag == PGBBarTag) continue;
+        CGRect frame = [subview convertRect:subview.bounds toView:window];
+        BOOL inTopRight = frame.origin.y > 30 && frame.origin.y < 170 &&
+            frame.origin.x > window.bounds.size.width * 0.5;
+        BOOL buttonSized = frame.size.width >= 28 && frame.size.width <= 80 &&
+            frame.size.height >= 28 && frame.size.height <= 80;
+        BOOL identified = subview.accessibilityIdentifier.length ||
+            subview.accessibilityLabel.length;
+        if (inTopRight && buttonSized && identified) {
+            BOOL duplicate = NO;
+            for (UIView *kept in out) {
+                CGRect keptFrame = [kept convertRect:kept.bounds toView:window];
+                if (fabs(keptFrame.origin.x - frame.origin.x) < 4 &&
+                    fabs(keptFrame.origin.y - frame.origin.y) < 4) { duplicate = YES; break; }
+            }
+            if (!duplicate) [out addObject:subview];
+        }
+        PGBCollectTopRightButtons(subview, window, out);
+    }
+}
+
+static NSArray<UIView *> *PGBTopRightButtons(UIWindow *window) {
+    NSMutableArray<UIView *> *candidates = [NSMutableArray array];
+    PGBCollectTopRightButtons(window, window, candidates);
+    [candidates sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
+        CGFloat ax = [a convertRect:a.bounds toView:window].origin.x;
+        CGFloat bx = [b convertRect:b.bounds toView:window].origin.x;
+        return ax < bx ? NSOrderedAscending : NSOrderedDescending;
+    }];
+    if (candidates.count > 2) {
+        return [candidates subarrayWithRange:NSMakeRange(candidates.count - 2, 2)];
+    }
+    return candidates;
+}
+
+static BOOL PGBActivateTopRightButton(UIWindow *window, NSUInteger slot) {
+    NSArray<UIView *> *buttons = PGBTopRightButtons(window);
+    NSMutableArray<NSString *> *descriptions = [NSMutableArray array];
+    for (UIView *button in buttons) {
+        [descriptions addObject:[NSString stringWithFormat:@"%@ id=%@ label=%@ frame=%@",
+            NSStringFromClass(button.class),
+            button.accessibilityIdentifier ?: @"", button.accessibilityLabel ?: @"",
+            NSStringFromCGRect([button convertRect:button.bounds toView:window])]];
+    }
+    PGBWriteLog([NSString stringWithFormat:@"top-right candidates: %@",
+                 [descriptions componentsJoinedByString:@" | "]]);
+    if (slot >= buttons.count) return NO;
+    UIView *button = buttons[slot];
+    id node = nil;
+    @try { node = [button valueForKey:@"asyncdisplaykit_node"]; } @catch (__unused id e) {}
+    if (!node) { @try { node = [button valueForKey:@"node"]; } @catch (__unused id e) {} }
+    SEL sendActions = sel_registerName("sendActionsForControlEvents:withEvent:");
+    if (node && [node respondsToSelector:sendActions]) {
+        PGBWriteLog([NSString stringWithFormat:
+            @"activating top-right slot %lu node %@ label=%@",
+            (unsigned long)slot, NSStringFromClass([node class]),
+            button.accessibilityLabel ?: @""]);
+        ((void (*)(id, SEL, NSUInteger, id))objc_msgSend)(node, sendActions, (NSUInteger)(1 << 4), nil);
+        return YES;
+    }
+    if ([button isKindOfClass:UIControl.class]) {
+        [(UIControl *)button sendActionsForControlEvents:UIControlEventTouchUpInside];
+        return YES;
+    }
+    return [button accessibilityActivate];
+}
+
 static void PGBHandleHomeReselection(UIWindow *window, id controller) {
     static NSTimeInterval lastHandled = 0;
     NSTimeInterval now = [NSDate date].timeIntervalSince1970;
@@ -599,7 +689,18 @@ static void PGBPresentSettings(UIWindow *window);
 }
 
 - (void)tabBar:(UITabBar *)tabBar didSelectItem:(UITabBarItem *)item {
-    NSUInteger index = [tabBar.items indexOfObject:item];
+    NSString *identifier = item.accessibilityIdentifier;
+    if ([identifier hasPrefix:@"extra-top-"]) {
+        NSUInteger slot = [[identifier substringFromIndex:@"extra-top-".length] integerValue];
+        PGBWriteLog([NSString stringWithFormat:@"tap extra top-right slot %lu", (unsigned long)slot]);
+        if (self.window) PGBActivateTopRightButton(self.window, slot);
+        // Extra items are actions, not tabs: restore the host selection.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self.window) PGBSyncWindow(self.window, YES);
+        });
+        return;
+    }
+    NSUInteger index = [PGBTabIdentifiers() indexOfObject:identifier];
     if (index == NSNotFound) return;
 
     id controller = self.hostController;
@@ -708,6 +809,8 @@ static NSString *PGBLocalizedUIString(NSString *key) {
         @"copied": @{@"zh": @"已复制", @"ja": @"コピー済み", @"ko": @"복사됨", @"en": @"Copied"},
         @"close": @{@"zh": @"关闭", @"ja": @"閉じる", @"ko": @"닫기", @"en": @"Close"},
         @"settings": @{@"zh": @"底栏设置", @"ja": @"タブバー設定", @"ko": @"탭 바 설정", @"en": @"Tab Bar Settings"},
+        @"extraButtons": @{@"zh": @"首页右上角按钮进底栏", @"ja": @"右上ボタンをタブバーへ", @"ko": @"오른쪽 위 버튼을 탭 바로", @"en": @"Top-right buttons in tab bar"},
+        @"restoreDefaults": @{@"zh": @"恢复默认设置", @"ja": @"デフォルトに戻す", @"ko": @"기본값 복원", @"en": @"Restore defaults"},
         @"style": @{@"zh": @"底栏效果", @"ja": @"タブバーのスタイル", @"ko": @"탭 바 스타일", @"en": @"Tab bar style"},
         @"standard": @{@"zh": @"标准", @"ja": @"標準", @"ko": @"표준", @"en": @"Standard"},
         @"floating": @{@"zh": @"悬浮（旧版）", @"ja": @"フローティング（旧）", @"ko": @"플로팅 (이전)", @"en": @"Floating (legacy)"},
@@ -726,6 +829,7 @@ static NSString *PGBLocalizedUIString(NSString *key) {
                 @"off": @"液態玻璃底欄：關（已恢復原底欄）",
                 @"copy": @"複製報告", @"copied": @"已複製", @"close": @"關閉",
                 @"settings": @"底欄設定", @"style": @"底欄效果",
+                @"extraButtons": @"首頁右上角按鈕進底欄", @"restoreDefaults": @"恢復預設設定",
                 @"standard": @"標準", @"floating": @"懸浮（舊版）",
                 @"styleNote": @"標準：與系統底欄齊平。懸浮：舊版位置，更高、更窄。長按「我的」可隨時回來切換。",
             };
@@ -741,6 +845,8 @@ static NSString *PGBLocalizedUIString(NSString *key) {
 
 @interface PGBSettingsViewController : UIViewController
 @property (nonatomic, weak) UIWindow *hostWindow;
+@property (nonatomic, strong) UISegmentedControl *styleSegmented;
+@property (nonatomic, strong) UISwitch *extraSwitch;
 @end
 
 @implementation PGBSettingsViewController
@@ -760,10 +866,34 @@ static NSString *PGBLocalizedUIString(NSString *key) {
         initWithItems:@[PGBLocalizedUIString(@"standard"),
                         PGBLocalizedUIString(@"floating")]];
     segmented.selectedSegmentIndex = PGBBarStyle();
+    self.styleSegmented = segmented;
     segmented.translatesAutoresizingMaskIntoConstraints = NO;
     [segmented addTarget:self action:@selector(styleChanged:)
         forControlEvents:UIControlEventValueChanged];
     [self.view addSubview:segmented];
+
+    UILabel *extraLabel = [UILabel new];
+    extraLabel.text = PGBLocalizedUIString(@"extraButtons");
+    extraLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    extraLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:extraLabel];
+
+    UISwitch *extraSwitch = [UISwitch new];
+    extraSwitch.on = PGBExtraButtonsEnabled();
+    extraSwitch.translatesAutoresizingMaskIntoConstraints = NO;
+    [extraSwitch addTarget:self action:@selector(extraChanged:)
+          forControlEvents:UIControlEventValueChanged];
+    [self.view addSubview:extraSwitch];
+    self.extraSwitch = extraSwitch;
+
+    UIButton *restoreButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [restoreButton setTitle:PGBLocalizedUIString(@"restoreDefaults")
+                   forState:UIControlStateNormal];
+    restoreButton.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    restoreButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [restoreButton addTarget:self action:@selector(restoreDefaults)
+            forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:restoreButton];
 
     UILabel *note = [UILabel new];
     note.text = PGBLocalizedUIString(@"styleNote");
@@ -781,13 +911,33 @@ static NSString *PGBLocalizedUIString(NSString *key) {
         [segmented.topAnchor constraintEqualToAnchor:label.bottomAnchor constant:12],
         [segmented.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor constant:20],
         [segmented.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor constant:-20],
-        [note.topAnchor constraintEqualToAnchor:segmented.bottomAnchor constant:12],
+        [extraLabel.topAnchor constraintEqualToAnchor:segmented.bottomAnchor constant:28],
+        [extraLabel.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor constant:20],
+        [extraSwitch.centerYAnchor constraintEqualToAnchor:extraLabel.centerYAnchor],
+        [extraSwitch.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor constant:-20],
+        [restoreButton.topAnchor constraintEqualToAnchor:extraLabel.bottomAnchor constant:28],
+        [restoreButton.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor constant:20],
+        [note.topAnchor constraintEqualToAnchor:restoreButton.bottomAnchor constant:16],
         [note.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor constant:20],
         [note.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor constant:-20],
     ]];
 }
 
 - (void)pgbClose { [self dismissViewControllerAnimated:YES completion:nil]; }
+
+- (void)extraChanged:(UISwitch *)extraSwitch {
+    PGBSetExtraButtonsEnabled(extraSwitch.on);
+    PGBWriteLog([NSString stringWithFormat:@"extra buttons %@", extraSwitch.on ? @"on" : @"off"]);
+    if (self.hostWindow) PGBSyncWindow(self.hostWindow, YES);
+}
+
+- (void)restoreDefaults {
+    PGBRestoreDefaultSettings();
+    self.styleSegmented.selectedSegmentIndex = PGBBarStyle();
+    self.extraSwitch.on = PGBExtraButtonsEnabled();
+    PGBWriteLog(@"settings restored to defaults");
+    if (self.hostWindow) PGBSyncWindow(self.hostWindow, YES);
+}
 
 - (void)styleChanged:(UISegmentedControl *)segmented {
     PGBSetBarStyle(segmented.selectedSegmentIndex);
@@ -819,34 +969,9 @@ static void PGBPresentSettings(UIWindow *window) {
     [top presentViewController:nav animated:YES completion:nil];
 }
 
-static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
-    UITabBar *bar = [[UITabBar alloc] initWithFrame:PGBBarFrame(window)];
-    bar.tag = PGBBarTag;
-    bar.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
-    bar.itemPositioning = UITabBarItemPositioningFill;
-    // No appearance/background/corner overrides: on iOS 26+ the system
-    // Liquid Glass platter and lens come from the default appearance.
-    // Selected: Pinterest red. Unselected: black (label colour, so it
-    // flips to white in dark mode instead of disappearing).
-    bar.tintColor = PGBRedColor();
-    if (@available(iOS 13.0, *)) {
-        bar.unselectedItemTintColor = UIColor.labelColor;
-    }
 
-    NSArray<NSString *> *labels = PGBLocalizedTitles();
-    NSMutableArray<UITabBarItem *> *items = [NSMutableArray array];
-    for (NSUInteger i = 0; i < PGBTabIdentifiers().count; i++) {
-        UIImage *image = [PGBDrawIcon(i, UIColor.blackColor)
-            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-        UIImage *selectedImage = [PGBDrawIcon(i, PGBRedColor())
-            imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
-        UITabBarItem *item = [[UITabBarItem alloc] initWithTitle:labels[i]
-                                                           image:image
-                                                   selectedImage:selectedImage];
-        item.accessibilityIdentifier = PGBTabIdentifiers()[i];
-        item.accessibilityLabel = labels[i];
-        [items addObject:item];
-    }
+static NSArray<UITabBarItem *> *PGBBuildItems(void) {
+    NSArray<UITabBarItem *> *items = PGBBuildItems();
     bar.items = items;
     bar.selectedItem = items.firstObject;
 
@@ -1026,13 +1151,32 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     PGBTabDelegate *delegate = objc_getAssociatedObject(window, PGBDelegateKey);
     delegate.hostController = controller;
 
+    // Rebuild items when the extra-buttons setting changed.
+    NSUInteger expectedCount = PGBExtraButtonsEnabled() ? 5 : 3;
+    if (bar.items.count != expectedCount) {
+        bar.items = PGBBuildItems();
+    }
     // Keep titles in the current system language even if it changed
-    // while the app was running.
+    // while the app was running. Extra items take the discovered
+    // top-right buttons' labels when available.
     NSArray<NSString *> *titles = PGBLocalizedTitles();
-    for (NSUInteger i = 0; i < bar.items.count && i < titles.count; i++) {
-        if (![bar.items[i].title isEqualToString:titles[i]]) {
-            bar.items[i].title = titles[i];
-            bar.items[i].accessibilityLabel = titles[i];
+    NSArray<UIView *> *topRight = PGBExtraButtonsEnabled()
+        ? PGBTopRightButtons(window) : @[];
+    for (UITabBarItem *item in bar.items) {
+        NSUInteger tabIndex = [PGBTabIdentifiers() indexOfObject:item.accessibilityIdentifier];
+        if (tabIndex != NSNotFound) {
+            if (![item.title isEqualToString:titles[tabIndex]]) {
+                item.title = titles[tabIndex];
+                item.accessibilityLabel = titles[tabIndex];
+            }
+        } else if ([item.accessibilityIdentifier hasPrefix:@"extra-top-"]) {
+            NSUInteger slot = [[item.accessibilityIdentifier
+                substringFromIndex:@"extra-top-".length] integerValue];
+            if (slot < topRight.count && topRight[slot].accessibilityLabel.length &&
+                ![item.title isEqualToString:topRight[slot].accessibilityLabel]) {
+                item.title = topRight[slot].accessibilityLabel;
+                item.accessibilityLabel = topRight[slot].accessibilityLabel;
+            }
         }
     }
 
@@ -1098,9 +1242,13 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
 
     BOOL indexFound = NO;
     NSUInteger hostIndex = PGBHostSelectedIndex(controller, &indexFound);
-    if (indexFound && hostIndex < bar.items.count &&
-        bar.selectedItem != bar.items[hostIndex]) {
-        bar.selectedItem = bar.items[hostIndex];
+    if (indexFound && hostIndex < PGBTabIdentifiers().count) {
+        for (UITabBarItem *item in bar.items) {
+            if ([item.accessibilityIdentifier isEqualToString:PGBTabIdentifiers()[hostIndex]] &&
+                bar.selectedItem != item) {
+                bar.selectedItem = item;
+            }
+        }
     }
 
     if (!bar.hidden && window.subviews.lastObject != bar) {
@@ -1231,6 +1379,12 @@ static NSString *PGBBuildReport(UIWindow *window) {
         }
         [report appendFormat:@"hostTabMethods=%@\n",
          [methods componentsJoinedByString:@", "]];
+    }
+    for (UIView *button in PGBTopRightButtons(window)) {
+        [report appendFormat:@"topRightButton %@ id=%@ label=%@ frame=%@\n",
+         NSStringFromClass(button.class),
+         button.accessibilityIdentifier ?: @"", button.accessibilityLabel ?: @"",
+         NSStringFromCGRect([button convertRect:button.bounds toView:window])];
     }
     [report appendString:@"\nBOTTOM HIERARCHY\n"];
     NSUInteger visited = 0;
