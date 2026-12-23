@@ -1564,6 +1564,25 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
         }
     }
 
+    // Visibility follows the host: Pinterest hides its own bar on detail
+    // pages (isPINTabBarHidden) and under presented controllers; mirror
+    // that so the glass bar never floats over a Pin closeup.
+    BOOL enabled = PGBIsEnabled();
+    BOOL hostHiddenFound = NO;
+    BOOL hostHidden = PGBCallBool(controller, @"isPINTabBarHidden", &hostHiddenFound);
+    BOOL presented = window.rootViewController.presentedViewController != nil;
+    container.hidden = enabled;
+    bar.hidden = !enabled || (hostHiddenFound && hostHidden) || presented;
+    bar.frame = PGBBarFrame(window);
+    NSString *visibilityState = [NSString stringWithFormat:
+        @"enabled=%d hostHidden=%@ presented=%d barHidden=%d",
+        enabled, hostHiddenFound ? @(hostHidden) : @"unknown",
+        presented, bar.hidden];
+    if (![visibilityState isEqualToString:PGBLastVisibilityState]) {
+        PGBLastVisibilityState = visibilityState;
+        PGBWriteLog([NSString stringWithFormat:@"visibility %@", visibilityState]);
+    }
+
     if (!bar.hidden && window.subviews.lastObject != bar) {
         [window bringSubviewToFront:bar];
     }
