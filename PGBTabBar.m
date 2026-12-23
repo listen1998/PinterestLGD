@@ -294,13 +294,16 @@ static UIImage *PGBDrawIcon(NSUInteger index, UIColor *color) {
 #pragma mark - Native bar
 
 static CGRect PGBBarFrame(UIWindow *window) {
-    // Matches the original buttons' centre (scan: buttons y=788 h=52, centre
-    // 814 on an 874pt window). The system insets its floating platter inside
-    // this frame; do not inset again.
-    CGFloat height = 78.0;
-    CGFloat bottomInset = 10.0;
-    return CGRectMake(12.0, CGRectGetHeight(window.bounds) - height - bottomInset,
-                      CGRectGetWidth(window.bounds) - 24.0, height);
+    // Standard system geometry: a UITabBarController's bar is full-width,
+    // 49pt + bottom safe area tall (83pt with a 34pt home-indicator area),
+    // anchored to the very bottom; the system insets its floating glass
+    // platter inside that frame. Insetting the frame ourselves (the old
+    // 12pt sides / 10pt bottom) double-inset the platter and left it
+    // sitting ~10pt too high: scan showed platter bottom 31pt above the
+    // screen bottom instead of the standard ~21pt.
+    CGFloat height = 49.0 + window.safeAreaInsets.bottom;
+    return CGRectMake(0.0, CGRectGetHeight(window.bounds) - height,
+                      CGRectGetWidth(window.bounds), height);
 }
 
 @interface PGBTabDelegate : NSObject <UITabBarDelegate>
