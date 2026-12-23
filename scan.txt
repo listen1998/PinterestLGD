@@ -62,15 +62,15 @@ PIWindow frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
     UIKit._UITabBarItemPlatterView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00
       _TtCC5UIKit32_UITabBarVisualProvider_FloatingP33_3C6E5A7AE2316B749C88F887559DAAB619SelectedContentView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00
         _UITabButton frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          UIImageView frame=(102.0, 794.7, 26.0, 26.0) hidden=0 alpha=1.00
+          UIImageView frame=(100.0, 792.7, 30.0, 30.0) hidden=0 alpha=1.00
           _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
             _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(105.0, 822.7, 20.0, 12.0) hidden=0 alpha=1.00
         _UITabButton frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          UIImageView frame=(188.0, 794.7, 26.0, 26.0) hidden=0 alpha=1.00
+          UIImageView frame=(186.0, 792.7, 30.0, 30.0) hidden=0 alpha=1.00
           _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
             _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(191.0, 822.7, 20.0, 12.0) hidden=0 alpha=1.00
         _UITabButton frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          UIImageView frame=(274.0, 794.7, 26.0, 26.0) hidden=0 alpha=1.00
+          UIImageView frame=(272.0, 792.7, 30.0, 30.0) hidden=0 alpha=1.00
           _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
             _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(272.0, 822.7, 30.0, 12.0) hidden=0 alpha=1.00
       _UILiquidLensView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
@@ -84,15 +84,15 @@ PIWindow frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
             UIView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
       _TtCC5UIKit20_UITabBarPlatterViewP33_022AA364308030F4627162921FD6D31A11ContentView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00
         _UITabButton frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          UIImageView frame=(102.0, 794.7, 26.0, 26.0) hidden=0 alpha=1.00
+          UIImageView frame=(100.0, 792.7, 30.0, 30.0) hidden=0 alpha=1.00
           _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
             _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(105.0, 822.7, 20.0, 12.0) hidden=0 alpha=1.00
         _UITabButton frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          UIImageView frame=(188.0, 794.7, 26.0, 26.0) hidden=0 alpha=1.00
+          UIImageView frame=(186.0, 792.7, 30.0, 30.0) hidden=0 alpha=1.00
           _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
             _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(191.0, 822.7, 20.0, 12.0) hidden=0 alpha=1.00
         _UITabButton frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          UIImageView frame=(274.0, 794.7, 26.0, 26.0) hidden=0 alpha=1.00
+          UIImageView frame=(272.0, 792.7, 30.0, 30.0) hidden=0 alpha=1.00
           _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
             _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(272.0, 822.7, 30.0, 12.0) hidden=0 alpha=1.00
       _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB2711DestOutView frame=(64.0, 786.0, 94.0, 49.0) hidden=0 alpha=1.00
@@ -102,17 +102,17 @@ LOG
 loaded (step 1)
 tab buttons not all found (0/3); hiding nothing
 original container _ASDisplayView frame={{0, 788}, {402, 86}}
-captured icon tab-bar-button-home-selected size={26, 26}
-captured icon tab-bar-button-search-unselected size={26, 26}
-captured icon tab-bar-button-profile-unselected size={26, 26}
+captured icon tab-bar-button-home-selected size={30, 30}
+captured icon tab-bar-button-search-unselected size={30, 30}
+captured icon tab-bar-button-profile-unselected size={30, 30}
 installed native bar (step 1)
 visibility enabled=1 hostHidden=0 presented=0 barHidden=0 containerHidden=1
 tap tab-bar-button-home index=0 reselected=1 host=PINMainViewController selectedIndexBefore=0 selectedTabBefore=0
 tap skipped: host already on this index
 tap tab-bar-button-search index=1 reselected=0 host=PINMainViewController selectedIndexBefore=0 selectedTabBefore=0
+captured icon tab-bar-button-home-unselected size={30, 30}
+captured icon tab-bar-button-search-selected size={30, 30}
 after tap index=1 selectedIndex=1 selectedTab=1
-captured icon tab-bar-button-home-unselected size={26, 26}
-captured icon tab-bar-button-search-selected size={26, 26}
 tap tab-bar-button-profile index=2 reselected=0 host=PINMainViewController selectedIndexBefore=1 selectedTabBefore=1
+captured icon tab-bar-button-profile-selected size={30, 30}
 after tap index=2 selectedIndex=2 selectedTab=7
-captured icon tab-bar-button-profile-selected size={26, 26}
