@@ -410,15 +410,25 @@ static void PGBHandleHomeReselection(UIWindow *window, id controller) {
     if (now - lastHandled < 0.7) return; // drag selection re-fires
     lastHandled = now;
 
-    // Pinterest's own reselection handler, found in the host method dump:
-    // pu_handleSecondTabTap. The original buttons are plain _ASDisplayViews
-    // (no control actions, accessibilityActivate returns NO), so this is
-    // the corresponding method for scroll-to-top / refresh.
+    UIScrollView *mainScrollView = window ? PGBMainScrollView(window) : nil;
+    // pu_handleSecondTabTap is UIKit/PhotosUICore's reselection handler
+    // (paired with pu_scrollToInitialPositionAnimated:). It needs the view
+    // controller that owns the scroll view, not the tab host.
+    UIViewController *feedController = nil;
+    for (UIResponder *responder = mainScrollView; responder; responder = responder.nextResponder) {
+        if ([responder isKindOfClass:UIViewController.class]) {
+            feedController = (UIViewController *)responder;
+            break;
+        }
+    }
     SEL secondTap = sel_registerName("pu_handleSecondTabTap");
-    if (controller && [controller respondsToSelector:secondTap]) {
-        PGBWriteLog(@"home reselected: calling host pu_handleSecondTabTap");
-        ((void (*)(id, SEL))objc_msgSend)(controller, secondTap);
-        return;
+    for (id target in @[feedController ?: [NSNull null], controller ?: [NSNull null]]) {
+        if (target == [NSNull null] || ![target respondsToSelector:secondTap]) continue;
+        BOOL handled = ((BOOL (*)(id, SEL))objc_msgSend)(target, secondTap);
+        PGBWriteLog([NSString stringWithFormat:
+            @"home reselected: pu_handleSecondTabTap on %@ -> %d",
+            NSStringFromClass([target class]), handled]);
+        if (handled) return;
     }
     if (window && PGBActivateOriginalTabButton(window, @"tab-bar-button-home")) {
         return;
@@ -434,7 +444,44 @@ static void PGBHandleHomeReselection(UIWindow *window, id controller) {
                 scrollView.contentOffset.y, top, NSStringFromClass(scrollView.class)]);
             [scrollView setContentOffset:CGPointMake(scrollView.contentOffset.x, top)
                                 animated:YES];
+            // The header inset expands as it reaches the top (110 -> 166
+            // in logs); settle at the expanded top in the same gesture.
+            __weak UIScrollView *weakScrollView = scrollView;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)),
+                           dispatch_get_main_queue(), ^{
+                UIScrollView *strong = weakScrollView;
+                if (!strong) return;
+                CGFloat expandedTop = -MAX(strong.adjustedContentInset.top,
+                    strong.contentInset.top + strong.safeAreaInsets.top);
+                if (strong.contentOffset.y > expandedTop + 2) {
+                    [strong setContentOffset:CGPointMake(strong.contentOffset.x, expandedTop)
+                                    animated:YES];
+                }
+            });
             return;
+        }
+        // Custom pull-to-refresh (AsyncDisplayKit apps rarely use
+        // UIRefreshControl): find a Refresh-named subview and trigger it.
+        {
+            NSMutableArray<UIView *> *stack = [scrollView.subviews mutableCopy];
+            while (stack.count) {
+                UIView *view = stack.lastObject;
+                [stack removeLastObject];
+                if ([NSStringFromClass(view.class) containsString:@"Refresh"]) {
+                    PGBWriteLog([NSString stringWithFormat:
+                        @"home reselected at top: found refresh view %@", NSStringFromClass(view.class)]);
+                    if ([view isKindOfClass:UIControl.class]) {
+                        [(UIControl *)view sendActionsForControlEvents:UIControlEventValueChanged];
+                        return;
+                    }
+                    SEL begin = sel_registerName("beginRefreshing");
+                    if ([view respondsToSelector:begin]) {
+                        ((void (*)(id, SEL))objc_msgSend)(view, begin);
+                        return;
+                    }
+                }
+                [stack addObjectsFromArray:view.subviews];
+            }
         }
         if (scrollView.refreshControl) {
             PGBWriteLog(@"home reselected at top: refresh via UIRefreshControl");
@@ -509,6 +556,7 @@ static void PGBPresentSettings(UIWindow *window);
 // it scoped to the Profile item so it cannot interfere elsewhere.
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
        shouldReceiveTouch:(UITouch *)touch {
+    if (gestureRecognizer.view != self.window) return YES; // button-attached
     CGRect profileFrame = [self profileItemFrameInWindow];
     if (CGRectIsNull(profileFrame)) return NO;
     return CGRectContainsPoint(profileFrame, [touch locationInView:self.window]);
@@ -964,6 +1012,44 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
         }
     }
 
+
+    // Attach the Profile long-press directly to the rightmost tab button
+    // views (both duplicate sets). Window/bar-level recognizers never
+    // fired against the system's tab-bar gestures.
+    {
+        NSMutableArray<UIView *> *tabButtons = [NSMutableArray array];
+        NSMutableArray<UIView *> *stack = [bar.subviews mutableCopy];
+        while (stack.count) {
+            UIView *view = stack.lastObject;
+            [stack removeLastObject];
+            if ([NSStringFromClass(view.class) containsString:@"TabButton"]) {
+                [tabButtons addObject:view];
+            }
+            [stack addObjectsFromArray:view.subviews];
+        }
+        CGFloat maxX = -1;
+        for (UIView *button in tabButtons) {
+            maxX = MAX(maxX, [button convertRect:button.bounds toView:window].origin.x);
+        }
+        for (UIView *button in tabButtons) {
+            CGFloat x = [button convertRect:button.bounds toView:window].origin.x;
+            if (fabs(x - maxX) > 1) continue;
+            if (objc_getAssociatedObject(button, PGBProfileLongPressKey)) continue;
+            UILongPressGestureRecognizer *recognizer =
+                [[UILongPressGestureRecognizer alloc] initWithTarget:delegate
+                                                            action:@selector(handleProfileLongPress:)];
+            recognizer.minimumPressDuration = 0.45;
+            recognizer.cancelsTouchesInView = YES;
+            recognizer.delegate = delegate;
+            [button addGestureRecognizer:recognizer];
+            objc_setAssociatedObject(button, PGBProfileLongPressKey, recognizer,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            PGBWriteLog([NSString stringWithFormat:
+                @"profile long-press attached to %@ frame=%@",
+                NSStringFromClass(button.class),
+                NSStringFromCGRect([button convertRect:button.bounds toView:window])]);
+        }
+    }
     CGRect frame = PGBBarFrame(window);
     if (!CGRectEqualToRect(bar.frame, frame)) bar.frame = frame;
 
