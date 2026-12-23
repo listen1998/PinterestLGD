@@ -1,0 +1,9 @@
+Package: com.listener.pinterestglassbar
+Name: Pinterest Glass Bar
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: Liquid glass styling for Pinterest's bottom navigation bar.
+Maintainer: Listener
+Author: Listener
+Section: Tweaks
+Depends: mobilesubstrate
