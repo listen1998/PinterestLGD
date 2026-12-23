@@ -5,10 +5,10 @@
 // step only does the skeleton, narrowly:
 //   * locate the original bar as the common superview of the three
 //     accessibility-identified tab buttons and hide that one container;
-//   * install the native bar with Pinterest's own button artwork, captured
-//     from the original buttons in each state and cached, plus text labels
-//     (no hand-drawn icons, no manual appearance override — the system
-//     glass must not be masked);
+//   * install the native bar with drawn icons (Pinterest P logo, search,
+//     profile; black unselected, Pinterest red selected) plus text labels
+//     首页 / 搜索 / 我的, and no manual appearance override — the system
+//     glass must not be masked;
 //   * forward taps to the host controller's setSelectedIndex: and log the
 //     host state before/after so the index mapping is verified on device;
 //   * follow the host's isPINTabBarHidden and presented controllers;
@@ -167,205 +167,128 @@ static UIView *PGBCommonContainer(NSArray<UIView *> *buttons, UIWindow *window) 
     return nil;
 }
 
-#pragma mark - Pinterest's own icons (captured, not redrawn)
+#pragma mark - Drawn icons (Pinterest P, search, profile)
 
-// The original buttons carry Pinterest's artwork (including the selected
-// pill and any profile avatar). Capture each button as-is in whichever
-// state it is currently in, cache it on disk, and use the pair as the
-// item's image/selectedImage. A state not seen yet falls back to the other
-// state until the user visits that tab once; after that both are cached.
-static NSMutableDictionary<NSString *, UIImage *> *PGBIconImages = nil;
-static NSMutableSet<NSString *> *PGBCapturedIconKeys = nil;
+// Capturing the original buttons kept producing white squares (the buttons
+// are opaque and the background removal did not take), and re-applying
+// captured images made the platter relayout/shrink. Icons are now drawn
+// once at a fixed size: Pinterest's P logo for home, a magnifier for
+// search, a person for profile. Unselected is a template image tinted
+// black (label colour, so it stays visible in dark mode); selected is
+// Pinterest red.
 
-static NSString *PGBIconKey(NSString *identifier, BOOL selected) {
-    return [NSString stringWithFormat:@"%@-%@", identifier, selected ? @"selected" : @"unselected"];
+static UIColor *PGBRedColor(void) {
+    return [UIColor colorWithRed:0.902 green:0.0 blue:0.137 alpha:1.0]; // #E60023
 }
 
-static NSURL *PGBIconCacheURL(NSString *key) {
-    NSURL *docs = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory
-                                                       inDomains:NSUserDomainMask].firstObject;
-    if (!docs) return nil;
-    // v2: v1 cached white-background squares; do not reuse them.
-    NSURL *dir = [docs URLByAppendingPathComponent:@"PGBIcons2" isDirectory:YES];
-    [NSFileManager.defaultManager createDirectoryAtURL:dir
-                           withIntermediateDirectories:YES attributes:nil error:nil];
-    return [dir URLByAppendingPathComponent:[key stringByAppendingPathExtension:@"png"]];
-}
-
-static UIImage *PGBCropToContent(UIImage *image) {
-    CGImageRef cgImage = image.CGImage;
-    if (!cgImage) return nil;
-    size_t width = CGImageGetWidth(cgImage);
-    size_t height = CGImageGetHeight(cgImage);
-    if (width == 0 || height == 0) return nil;
-    uint8_t *pixels = calloc(width * height * 4, 1);
-    if (!pixels) return nil;
-    CGContextRef context = CGBitmapContextCreate(pixels, width, height, 8, width * 4,
-                                                 CGColorSpaceCreateDeviceRGB(),
-                                                 kCGImageAlphaPremultipliedLast);
-    if (!context) { free(pixels); return nil; }
-    CGContextDrawImage(context, CGRectMake(0, 0, width, height), cgImage);
-
-    // The original buttons are opaque (white in light mode), so alpha
-    // cropping alone keeps a white square with a tiny glyph inside.
-    // Flood-fill from the edges and clear background-coloured pixels that
-    // are connected to the border; enclosed artwork (the white glyph
-    // inside the black selected pill, an avatar) is preserved.
-    size_t corners[4] = {0, width - 1, (height - 1) * width, height * width - 1};
-    int bgR = 0, bgG = 0, bgB = 0;
-    for (int i = 0; i < 4; i++) {
-        bgR += pixels[corners[i] * 4];
-        bgG += pixels[corners[i] * 4 + 1];
-        bgB += pixels[corners[i] * 4 + 2];
-    }
-    bgR /= 4; bgG /= 4; bgB /= 4;
-    uint8_t *visited = calloc(width * height, 1);
-    size_t *stack = malloc((width * height * 4 + width * 2 + height * 2) * sizeof(size_t));
-    if (visited && stack) {
-        size_t stackCount = 0;
-        for (size_t x = 0; x < width; x++) {
-            stack[stackCount++] = x;
-            stack[stackCount++] = (height - 1) * width + x;
-        }
-        for (size_t y = 0; y < height; y++) {
-            stack[stackCount++] = y * width;
-            stack[stackCount++] = y * width + width - 1;
-        }
-        while (stackCount > 0) {
-            size_t index = stack[--stackCount];
-            if (visited[index]) continue;
-            visited[index] = 1;
-            uint8_t *pixel = &pixels[index * 4];
-            int dr = (int)pixel[0] - bgR, dg = (int)pixel[1] - bgG, db = (int)pixel[2] - bgB;
-            if (pixel[3] > 8 && dr * dr + dg * dg + db * db > 36 * 36) continue;
-            pixel[0] = pixel[1] = pixel[2] = pixel[3] = 0;
-            size_t x = index % width, y = index / width;
-            if (x > 0) stack[stackCount++] = index - 1;
-            if (x + 1 < width) stack[stackCount++] = index + 1;
-            if (y > 0) stack[stackCount++] = index - width;
-            if (y + 1 < height) stack[stackCount++] = index + width;
-        }
-    }
-    free(visited);
-    free(stack);
-
-    CGImageRef cleared = CGBitmapContextCreateImage(context);
-    CGContextRelease(context);
-    if (!cleared) { free(pixels); return nil; }
-
-    NSInteger minX = (NSInteger)width, minY = (NSInteger)height, maxX = -1, maxY = -1;
-    for (size_t y = 0; y < height; y++) {
-        for (size_t x = 0; x < width; x++) {
-            if (pixels[(y * width + x) * 4 + 3] > 8) {
-                if ((NSInteger)x < minX) minX = (NSInteger)x;
-                if ((NSInteger)x > maxX) maxX = (NSInteger)x;
-                if ((NSInteger)y < minY) minY = (NSInteger)y;
-                if ((NSInteger)y > maxY) maxY = (NSInteger)y;
+// Minimal SVG path parser (M/L/C/S/Z, absolute and relative) — enough for
+// the Pinterest logo path below, scaled from its 24x24 viewBox.
+static UIBezierPath *PGBPathFromSVG(NSString *svg, CGFloat scale) {
+    UIBezierPath *path = [UIBezierPath bezierPath];
+    NSScanner *scanner = [NSScanner scannerWithString:svg];
+    scanner.charactersToBeSkipped = [NSCharacterSet characterSetWithCharactersInString:@" ,"];
+    CGPoint current = CGPointZero;
+    CGPoint lastControl = CGPointZero;
+    BOOL hasLastControl = NO;
+    unichar command = 0;
+    while (!scanner.isAtEnd) {
+        NSString *letters = nil;
+        if ([scanner scanCharactersFromSet:NSCharacterSet.letterCharacterSet intoString:&letters]) {
+            command = [letters characterAtIndex:letters.length - 1];
+            if (command == 'Z' || command == 'z') {
+                [path closePath];
+                hasLastControl = NO;
+                continue;
             }
         }
+        BOOL relative = (command >= 'a' && command <= 'z');
+        unichar upper = relative ? (unichar)(command - 'a' + 'A') : command;
+        double values[6] = {0};
+        NSInteger needed = (upper == 'C') ? 6 : (upper == 'S' ? 4 : 2);
+        BOOL ok = YES;
+        for (NSInteger i = 0; i < needed; i++) {
+            if (![scanner scanDouble:&values[i]]) { ok = NO; break; }
+        }
+        if (!ok) break;
+        CGPoint (^point)(double, double) = ^CGPoint(double x, double y) {
+            CGPoint pt = CGPointMake(x, y);
+            if (relative) { pt.x += current.x; pt.y += current.y; }
+            return pt;
+        };
+        CGPoint (^scaled)(CGPoint) = ^CGPoint(CGPoint pt) {
+            return CGPointMake(pt.x * scale, pt.y * scale);
+        };
+        if (upper == 'M') {
+            current = point(values[0], values[1]);
+            [path moveToPoint:scaled(current)];
+            command = relative ? 'l' : 'L';
+            hasLastControl = NO;
+        } else if (upper == 'L') {
+            current = point(values[0], values[1]);
+            [path addLineToPoint:scaled(current)];
+            hasLastControl = NO;
+        } else if (upper == 'C') {
+            CGPoint c1 = point(values[0], values[1]);
+            CGPoint c2 = point(values[2], values[3]);
+            CGPoint end = point(values[4], values[5]);
+            [path addCurveToPoint:scaled(end) controlPoint1:scaled(c1) controlPoint2:scaled(c2)];
+            lastControl = c2;
+            current = end;
+            hasLastControl = YES;
+        } else if (upper == 'S') {
+            CGPoint c1 = hasLastControl
+                ? CGPointMake(2 * current.x - lastControl.x, 2 * current.y - lastControl.y)
+                : current;
+            CGPoint c2 = point(values[0], values[1]);
+            CGPoint end = point(values[2], values[3]);
+            [path addCurveToPoint:scaled(end) controlPoint1:scaled(c1) controlPoint2:scaled(c2)];
+            lastControl = c2;
+            current = end;
+            hasLastControl = YES;
+        } else {
+            break;
+        }
     }
-    free(pixels);
-    if (maxX < 0) { // Blank snapshot (hidden/transition); retry later.
-        CGImageRelease(cleared);
-        return nil;
-    }
-
-    CGFloat pad = 4;
-    CGRect rect = CGRectMake(MAX(minX - pad, 0), MAX(minY - pad, 0),
-                             MIN(maxX - minX + 1 + pad * 2, (NSInteger)width),
-                             MIN(maxY - minY + 1 + pad * 2, (NSInteger)height));
-    CGImageRef cropped = CGImageCreateWithImageInRect(cleared, rect);
-    CGImageRelease(cleared);
-    if (!cropped) return nil;
-    UIImage *result = [UIImage imageWithCGImage:cropped scale:image.scale
-                                    orientation:image.imageOrientation];
-    CGImageRelease(cropped);
-    return result;
+    return path;
 }
 
-static UIImage *PGBResizeToHeight(UIImage *image, CGFloat height) {
-    if (!image || image.size.height <= 0) return image;
-    CGFloat width = image.size.width * height / image.size.height;
+static UIImage *PGBDrawIcon(NSUInteger index, UIColor *color) {
+    CGFloat size = 28;
     UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
     format.opaque = NO;
     UIGraphicsImageRenderer *renderer =
-        [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(width, height) format:format];
+        [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(size, size) format:format];
     return [renderer imageWithActions:^(__unused UIGraphicsImageRendererContext *context) {
-        [image drawInRect:CGRectMake(0, 0, width, height)];
-    }];
-}
-
-static UIImage *PGBSnapshotButton(UIView *button) {
-    if (!button || CGRectIsEmpty(button.bounds)) return nil;
-    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
-    format.opaque = NO;
-    UIGraphicsImageRenderer *renderer =
-        [[UIGraphicsImageRenderer alloc] initWithSize:button.bounds.size format:format];
-    UIImage *snapshot = [renderer imageWithActions:^(__unused UIGraphicsImageRendererContext *context) {
-        [button drawViewHierarchyInRect:button.bounds afterScreenUpdates:NO];
-    }];
-    UIImage *cropped = PGBCropToContent(snapshot);
-    return cropped ? PGBResizeToHeight(cropped, 30) : nil;
-}
-
-static void PGBLoadCachedIcons(void) {
-    if (!PGBIconImages) PGBIconImages = [NSMutableDictionary dictionary];
-    if (!PGBCapturedIconKeys) PGBCapturedIconKeys = [NSMutableSet set];
-    for (NSString *identifier in PGBTabIdentifiers()) {
-        for (NSNumber *selected in @[@NO, @YES]) {
-            NSString *key = PGBIconKey(identifier, selected.boolValue);
-            if (PGBIconImages[key]) continue;
-            NSURL *url = PGBIconCacheURL(key);
-            UIImage *image = url ? [UIImage imageWithContentsOfFile:url.path] : nil;
-            if (image) PGBIconImages[key] = image;
+        [color setFill];
+        [color setStroke];
+        if (index == 0) {
+            // Pinterest "P" logo.
+            NSString *svg = @"M12.017 0C5.396 0 .029 5.367.029 11.987c0 5.079 3.158 9.417 7.618 11.162-.105-.949-.199-2.403.041-3.439.219-.937 1.406-5.957 1.406-5.957s-.359-.72-.359-1.781c0-1.663.967-2.911 2.168-2.911 1.024 0 1.518.769 1.518 1.688 0 1.029-.653 2.567-.992 3.992-.285 1.193.6 2.165 1.775 2.165 2.128 0 3.768-2.245 3.768-5.487 0-2.861-2.063-4.869-5.008-4.869-3.41 0-5.409 2.562-5.409 5.199 0 1.033.394 2.143.889 2.741.099.12.112.225.085.345-.09.375-.293 1.199-.334 1.363-.053.225-.172.271-.401.165-1.495-.69-2.433-2.878-2.433-4.646 0-3.776 2.748-7.252 7.92-7.252 4.158 0 7.392 2.967 7.392 6.923 0 4.135-2.607 7.462-6.233 7.462-1.214 0-2.354-.629-2.758-1.379l-.749 2.848c-.269 1.045-1.004 2.352-1.498 3.146 1.123.345 2.306.535 3.55.535 6.607 0 11.985-5.365 11.985-11.987C23.97 5.39 18.592.026 11.985.026L12.017 0z";
+            [PGBPathFromSVG(svg, size / 24.0) fill];
+        } else if (index == 1) {
+            UIBezierPath *lens = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(4.5, 4.5, 15, 15)];
+            lens.lineWidth = 2.6;
+            [lens stroke];
+            UIBezierPath *handle = [UIBezierPath bezierPath];
+            [handle moveToPoint:CGPointMake(17.8, 17.8)];
+            [handle addLineToPoint:CGPointMake(23.5, 23.5)];
+            handle.lineWidth = 2.6;
+            handle.lineCapStyle = kCGLineCapRound;
+            [handle stroke];
+        } else {
+            UIBezierPath *head = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(9.5, 4, 9, 9)];
+            head.lineWidth = 2.6;
+            [head stroke];
+            UIBezierPath *shoulders = [UIBezierPath bezierPath];
+            [shoulders moveToPoint:CGPointMake(4.5, 24.5)];
+            [shoulders addCurveToPoint:CGPointMake(23.5, 24.5)
+                         controlPoint1:CGPointMake(6, 17.5)
+                         controlPoint2:CGPointMake(22, 17.5)];
+            shoulders.lineWidth = 2.6;
+            shoulders.lineCapStyle = kCGLineCapRound;
+            [shoulders stroke];
         }
-    }
-}
-
-// Returns YES when a new state was captured and items should be refreshed.
-static BOOL PGBCaptureIcons(UIView *container, NSArray<UIView *> *buttons,
-                            NSUInteger hostIndex, BOOL hostIndexFound) {
-    PGBLoadCachedIcons();
-    BOOL changed = NO;
-    BOOL wasHidden = container.hidden;
-    if (wasHidden) container.hidden = NO; // Same runloop turn; no frame is presented.
-    for (NSUInteger i = 0; i < buttons.count; i++) {
-        UIView *button = buttons[i];
-        NSString *identifier = button.accessibilityIdentifier;
-        if (![PGBTabIdentifiers() containsObject:identifier]) continue;
-        BOOL traitSelected = (button.accessibilityTraits & UIAccessibilityTraitSelected) != 0;
-        BOOL indexSelected = hostIndexFound && hostIndex == i;
-        if (hostIndexFound && traitSelected != indexSelected) continue; // Mid-transition.
-        BOOL selected = hostIndexFound ? indexSelected : traitSelected;
-        NSString *key = PGBIconKey(identifier, selected);
-        if ([PGBCapturedIconKeys containsObject:key]) continue;
-        UIImage *image = PGBSnapshotButton(button);
-        if (!image) continue;
-        PGBIconImages[key] = image;
-        [PGBCapturedIconKeys addObject:key];
-        NSURL *url = PGBIconCacheURL(key);
-        if (url) [UIImagePNGRepresentation(image) writeToURL:url atomically:YES];
-        PGBWriteLog([NSString stringWithFormat:@"captured icon %@ size=%@",
-                     key, NSStringFromCGSize(image.size)]);
-        changed = YES;
-    }
-    container.hidden = wasHidden;
-    return changed;
-}
-
-static void PGBApplyIcons(UITabBar *bar) {
-    PGBLoadCachedIcons();
-    for (UITabBarItem *item in bar.items) {
-        NSString *identifier = item.accessibilityIdentifier;
-        UIImage *unselected = PGBIconImages[PGBIconKey(identifier, NO)];
-        UIImage *selected = PGBIconImages[PGBIconKey(identifier, YES)];
-        UIImage *image = unselected ?: selected;
-        UIImage *selectedImage = selected ?: unselected;
-        if (image) item.image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
-        if (selectedImage) {
-            item.selectedImage = [selectedImage imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
-        }
-    }
+    }];
 }
 
 #pragma mark - Native bar
@@ -451,26 +374,28 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
     bar.itemPositioning = UITabBarItemPositioningFill;
     // No appearance/background/corner overrides: on iOS 26+ the system
     // Liquid Glass platter and lens come from the default appearance.
-    bar.tintColor = UIColor.labelColor;
+    // Selected: Pinterest red. Unselected: black (label colour, so it
+    // flips to white in dark mode instead of disappearing).
+    bar.tintColor = PGBRedColor();
     if (@available(iOS 13.0, *)) {
-        bar.unselectedItemTintColor = UIColor.secondaryLabelColor;
+        bar.unselectedItemTintColor = UIColor.labelColor;
     }
 
-    NSArray<NSString *> *fallbackLabels = @[@"首頁", @"搜尋", @"已儲存"];
+    NSArray<NSString *> *labels = @[@"首页", @"搜索", @"我的"];
     NSMutableArray<UITabBarItem *> *items = [NSMutableArray array];
     for (NSUInteger i = 0; i < PGBTabIdentifiers().count; i++) {
-        NSString *label = (i < buttons.count) ? buttons[i].accessibilityLabel : nil;
-        if (!label.length) label = fallbackLabels[i];
-        // Pinterest's own artwork (applied below) plus its text label.
-        UITabBarItem *item = [[UITabBarItem alloc] initWithTitle:label
-                                                           image:nil
-                                                   selectedImage:nil];
+        UIImage *image = [PGBDrawIcon(i, UIColor.blackColor)
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+        UIImage *selectedImage = [PGBDrawIcon(i, PGBRedColor())
+            imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+        UITabBarItem *item = [[UITabBarItem alloc] initWithTitle:labels[i]
+                                                           image:image
+                                                   selectedImage:selectedImage];
         item.accessibilityIdentifier = PGBTabIdentifiers()[i];
-        item.accessibilityLabel = label;
+        item.accessibilityLabel = labels[i];
         [items addObject:item];
     }
     bar.items = items;
-    PGBApplyIcons(bar);
     bar.selectedItem = items.firstObject;
 
     PGBTabDelegate *delegate = [PGBTabDelegate new];
@@ -631,15 +556,9 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     }
 
     id controller = PGBFindTabController(window.rootViewController, [NSMutableSet set]);
-    BOOL captureIndexFound = NO;
-    NSUInteger captureIndex = PGBHostSelectedIndex(controller, &captureIndexFound);
-    BOOL iconsChanged = PGBCaptureIcons(container, buttons, captureIndex, captureIndexFound);
-
     UITabBar *bar = objc_getAssociatedObject(window, PGBBarKey);
     if (!bar || bar.superview != window) {
         bar = PGBInstallBar(window, buttons);
-    } else if (iconsChanged) {
-        PGBApplyIcons(bar);
     }
     PGBTabDelegate *delegate = objc_getAssociatedObject(window, PGBDelegateKey);
     delegate.hostController = controller;

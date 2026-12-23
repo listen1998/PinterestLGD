@@ -28,12 +28,12 @@ From `scan.txt` (402×874, safe-area bottom 34):
 - Finds the original bar as the common superview of the three
   accessibility-identified buttons and hides only that container. If the
   buttons or container cannot be identified, it hides nothing.
-- Installs a native `UITabBar` with Pinterest's own button artwork —
-  captured from the original buttons in their selected/unselected states
-  and cached on disk — plus the original text labels （首頁 / 搜尋 / 已儲存）.
-  No hand-drawn icons and no manual appearance override (overriding the
-  appearance masks the system glass). A state not seen yet falls back to
-  the other state until that tab is visited once.
+- Installs a native `UITabBar` with drawn icons — Pinterest's P logo for
+  首页， a magnifier for 搜索， a person for 我的 — black when unselected
+  (label colour, so dark mode stays visible), Pinterest red (#E60023)
+  when selected, with text labels. Capturing the original buttons kept
+  producing white squares and platter relayout, so that route was dropped.
+  No manual appearance override (overriding it masks the system glass).
 - Forwards taps to the host's `setSelectedIndex:` and logs host state
   before/after each tap, so the index ↔ home/search/profile mapping is
   verified on device rather than assumed. The log file sits in the app
@@ -79,6 +79,6 @@ the older Theos probe and is no longer built by default.
 1. Skeleton: hide original, native glass bar, tap forwarding, toggle. ← now
 2. Click semantics: reselection (pop-to-root/refresh), selected-state sync.
 3. Visibility following: detail/search/keyboard/modal edge cases.
-4. Icons: original artwork + labels (done early), badges still to do.
+4. Icons: drawn P logo/search/profile + labels (done early), badges still to do.
 5. Original long-press forwarding (`tabbarLongPressed:`).
 6. Polish: rotation, VoiceOver, scroll minimisation.
