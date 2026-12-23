@@ -14,12 +14,15 @@
 //   * follow the host's isPINTabBarHidden and presented controllers;
 //   * three-finger long-press toggles the tweak off and fully restores the
 //     original bar (persisted), so a broken build can never strand the user;
+//   * home reselection scrolls to top, or refreshes when already there;
+//   * long-pressing Profile opens settings to switch between the standard
+//     geometry and the legacy floating geometry (persisted);
 //   * two-finger long-press opens a diagnostic report (in-memory log plus
 //     bottom hierarchy) with a copy button — the log file itself sits in
 //     the app sandbox and is not reachable from outside.
 //
-// Not yet (later steps): reselection semantics, selected-state/icon/avatar/
-// badge fidelity, original long-press forwarding, scroll minimisation.
+// Not yet (later steps): badge fidelity, original long-press forwarding,
+// scroll minimisation.
 
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
@@ -31,6 +34,7 @@ static const void *PGBToggleTargetKey = &PGBToggleTargetKey;
 static const void *PGBSyncScheduledKey = &PGBSyncScheduledKey;
 static const NSInteger PGBBarTag = 0x504742; // "PGB"
 static NSString *const PGBEnabledDefaultsKey = @"PGBEnabled";
+static NSString *const PGBBarStyleDefaultsKey = @"PGBBarStyle"; // 0 standard, 1 floating (legacy)
 
 static NSArray<NSString *> *PGBTabIdentifiers(void) {
     return @[@"tab-bar-button-home", @"tab-bar-button-search", @"tab-bar-button-profile"];
@@ -73,6 +77,14 @@ static BOOL PGBIsEnabled(void) {
 
 static void PGBSetEnabled(BOOL enabled) {
     [NSUserDefaults.standardUserDefaults setBool:enabled forKey:PGBEnabledDefaultsKey];
+}
+
+static NSInteger PGBBarStyle(void) {
+    return [NSUserDefaults.standardUserDefaults integerForKey:PGBBarStyleDefaultsKey];
+}
+
+static void PGBSetBarStyle(NSInteger style) {
+    [NSUserDefaults.standardUserDefaults setInteger:style forKey:PGBBarStyleDefaultsKey];
 }
 
 #pragma mark - Host controller access (all dynamic, no private headers)
@@ -301,9 +313,86 @@ static CGRect PGBBarFrame(UIWindow *window) {
     // 12pt sides / 10pt bottom) double-inset the platter and left it
     // sitting ~10pt too high: scan showed platter bottom 31pt above the
     // screen bottom instead of the standard ~21pt.
+    if (PGBBarStyle() == 1) {
+        // Legacy floating geometry (pre-standard): inset frame, platter
+        // sits higher and narrower. Kept as a user-selectable style.
+        CGFloat height = 78.0;
+        return CGRectMake(12.0, CGRectGetHeight(window.bounds) - height - 10.0,
+                          CGRectGetWidth(window.bounds) - 24.0, height);
+    }
     CGFloat height = 49.0 + window.safeAreaInsets.bottom;
     return CGRectMake(0.0, CGRectGetHeight(window.bounds) - height,
                       CGRectGetWidth(window.bounds), height);
+}
+
+
+#pragma mark - Home reselection (scroll to top, then refresh)
+
+static void PGBCollectScrollViews(UIView *view, UIWindow *window,
+                                  NSMutableArray<UIScrollView *> *out) {
+    for (UIView *subview in view.subviews) {
+        if (subview.hidden || subview.alpha < 0.01) continue;
+        if (subview.tag == PGBBarTag) continue;
+        if ([subview isKindOfClass:UIScrollView.class]) {
+            UIScrollView *scrollView = (UIScrollView *)subview;
+            CGRect frame = [scrollView convertRect:scrollView.bounds toView:window];
+            BOOL tallEnough = frame.size.width > 200 && frame.size.height > 200;
+            BOOL scrollable = scrollView.contentSize.height > scrollView.bounds.size.height + 10;
+            if (tallEnough && scrollable && CGRectIntersectsRect(frame, window.bounds)) {
+                [out addObject:scrollView];
+            }
+        }
+        PGBCollectScrollViews(subview, window, out);
+    }
+}
+
+static UIScrollView *PGBMainScrollView(UIWindow *window) {
+    NSMutableArray<UIScrollView *> *candidates = [NSMutableArray array];
+    PGBCollectScrollViews(window, window, candidates);
+    UIScrollView *best = nil;
+    CGFloat bestArea = 0;
+    for (UIScrollView *scrollView in candidates) {
+        CGRect frame = [scrollView convertRect:scrollView.bounds toView:window];
+        CGRect visible = CGRectIntersection(frame, window.bounds);
+        CGFloat area = visible.size.width * visible.size.height;
+        if (area > bestArea) { bestArea = area; best = scrollView; }
+    }
+    return best;
+}
+
+static void PGBHandleHomeReselection(UIWindow *window, id controller) {
+    static NSTimeInterval lastHandled = 0;
+    NSTimeInterval now = [NSDate date].timeIntervalSince1970;
+    if (now - lastHandled < 0.7) return; // drag selection re-fires
+    lastHandled = now;
+
+    UIScrollView *scrollView = window ? PGBMainScrollView(window) : nil;
+    if (scrollView) {
+        CGFloat top = -scrollView.adjustedContentInset.top;
+        if (scrollView.contentOffset.y > top + 2) {
+            PGBWriteLog([NSString stringWithFormat:
+                @"home reselected: scroll to top (offset %.0f -> %.0f, %@)",
+                scrollView.contentOffset.y, top, NSStringFromClass(scrollView.class)]);
+            [scrollView setContentOffset:CGPointMake(scrollView.contentOffset.x, top)
+                                animated:YES];
+            return;
+        }
+        if (scrollView.refreshControl) {
+            PGBWriteLog(@"home reselected at top: refresh via UIRefreshControl");
+            [scrollView.refreshControl beginRefreshing];
+            [scrollView.refreshControl sendActionsForControlEvents:UIControlEventValueChanged];
+            [scrollView setContentOffset:CGPointMake(scrollView.contentOffset.x, top - 60)
+                                animated:YES];
+            return;
+        }
+    }
+    // Already at top (or no scroll view found): hand the reselection to
+    // Pinterest itself, which is what its original home button does.
+    PGBWriteLog(@"home reselected at top: forwarding setSelectedIndex:0 to host for refresh");
+    SEL selector = sel_registerName("setSelectedIndex:");
+    if (controller && [controller respondsToSelector:selector]) {
+        ((void (*)(id, SEL, NSUInteger))objc_msgSend)(controller, selector, 0);
+    }
 }
 
 @interface PGBTabDelegate : NSObject <UITabBarDelegate>
@@ -312,8 +401,45 @@ static CGRect PGBBarFrame(UIWindow *window) {
 @end
 
 static void PGBSyncWindow(UIWindow *window, BOOL force);
+static void PGBPresentSettings(UIWindow *window);
 
 @implementation PGBTabDelegate
+
+- (void)handleProfileLongPress:(UILongPressGestureRecognizer *)recognizer {
+    if (recognizer.state != UIGestureRecognizerStateBegan) return;
+    UITabBar *bar = (UITabBar *)recognizer.view;
+    CGPoint point = [recognizer locationInView:bar];
+    // Only the Profile item opens settings. Locate the real tab buttons
+    // (the platter is centred in standard style, so bar thirds would
+    // misjudge); fall back to the right third if they are not found.
+    NSMutableArray<UIView *> *tabButtons = [NSMutableArray array];
+    NSMutableArray<UIView *> *stack = [bar.subviews mutableCopy];
+    while (stack.count) {
+        UIView *view = stack.lastObject;
+        [stack removeLastObject];
+        if ([NSStringFromClass(view.class) containsString:@"TabButton"]) {
+            [tabButtons addObject:view];
+        }
+        [stack addObjectsFromArray:view.subviews];
+    }
+    BOOL onProfile = NO;
+    if (tabButtons.count >= 3) {
+        [tabButtons sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
+            CGFloat ax = [a convertRect:a.bounds toView:bar].origin.x;
+            CGFloat bx = [b convertRect:b.bounds toView:bar].origin.x;
+            return ax < bx ? NSOrderedAscending : NSOrderedDescending;
+        }];
+        UIView *profile = tabButtons[2];
+        CGRect profileFrame = CGRectInset([profile convertRect:profile.bounds toView:bar], -8, -8);
+        onProfile = CGRectContainsPoint(profileFrame, point);
+    } else {
+        onProfile = point.x >= bar.bounds.size.width * 2.0 / 3.0;
+    }
+    if (!onProfile) return;
+    PGBWriteLog(@"profile long-press: opening settings");
+    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
+    if (self.window) PGBPresentSettings(self.window);
+}
 
 - (void)tabBar:(UITabBar *)tabBar didSelectItem:(UITabBarItem *)item {
     NSUInteger index = [tabBar.items indexOfObject:item];
@@ -338,10 +464,13 @@ static void PGBSyncWindow(UIWindow *window, BOOL force);
         foundTab ? @(tabBefore) : @"unknown"]);
 
     if (foundIndex && before == index) {
-        // Already there (drag selection re-fires, or a reselection).
-        // Forwarding again risks re-entering the host transition;
-        // reselection semantics are step 2.
-        PGBWriteLog(@"tap skipped: host already on this index");
+        if (index == 0) {
+            // Home reselection: scroll to top, or refresh when already
+            // there. (This was missing — reselection used to be skipped.)
+            PGBHandleHomeReselection(self.window, controller);
+        } else {
+            PGBWriteLog(@"tap skipped: host already on this index");
+        }
         return;
     }
 
@@ -421,6 +550,14 @@ static NSString *PGBLocalizedUIString(NSString *key) {
         @"copy": @{@"zh": @"复制报告", @"ja": @"レポートをコピー", @"ko": @"보고서 복사", @"en": @"Copy report"},
         @"copied": @{@"zh": @"已复制", @"ja": @"コピー済み", @"ko": @"복사됨", @"en": @"Copied"},
         @"close": @{@"zh": @"关闭", @"ja": @"閉じる", @"ko": @"닫기", @"en": @"Close"},
+        @"settings": @{@"zh": @"底栏设置", @"ja": @"タブバー設定", @"ko": @"탭 바 설정", @"en": @"Tab Bar Settings"},
+        @"style": @{@"zh": @"底栏效果", @"ja": @"タブバーのスタイル", @"ko": @"탭 바 스타일", @"en": @"Tab bar style"},
+        @"standard": @{@"zh": @"标准", @"ja": @"標準", @"ko": @"표준", @"en": @"Standard"},
+        @"floating": @{@"zh": @"悬浮（旧版）", @"ja": @"フローティング（旧）", @"ko": @"플로팅 (이전)", @"en": @"Floating (legacy)"},
+        @"styleNote": @{@"zh": @"标准：与系统底栏齐平。悬浮：旧版位置，更高、更窄。长按「我的」可随时回来切换。",
+                        @"ja": @"標準：システムのタブバーと揃います。フローティング：旧位置で高く狭くなります。「プロフィール」を長押しでいつでも切替できます。",
+                        @"ko": @"표준: 시스템 탭 바와 같은 위치. 플로팅: 이전 위치로 더 높고 좁습니다. '프로필'을 길게 눌러 언제든 바꿀 수 있습니다.",
+                        @"en": @"Standard aligns with the system tab bar. Floating is the legacy position, higher and narrower. Long-press Profile to switch anytime."},
     };
     if ([code isEqualToString:@"zh"]) {
         NSDictionary *components = [NSLocale componentsFromLocaleIdentifier:language];
@@ -431,12 +568,98 @@ static NSString *PGBLocalizedUIString(NSString *key) {
                 @"on": @"液態玻璃底欄：開",
                 @"off": @"液態玻璃底欄：關（已恢復原底欄）",
                 @"copy": @"複製報告", @"copied": @"已複製", @"close": @"關閉",
+                @"settings": @"底欄設定", @"style": @"底欄效果",
+                @"standard": @"標準", @"floating": @"懸浮（舊版）",
+                @"styleNote": @"標準：與系統底欄齊平。懸浮：舊版位置，更高、更窄。長按「我的」可隨時回來切換。",
             };
             if (hant[key]) return hant[key];
         }
     }
     NSDictionary *byLanguage = strings[key];
     return byLanguage[code] ?: byLanguage[@"en"] ?: key;
+}
+
+
+#pragma mark - Settings (long-press Profile)
+
+@interface PGBSettingsViewController : UIViewController
+@property (nonatomic, weak) UIWindow *hostWindow;
+@end
+
+@implementation PGBSettingsViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = PGBLocalizedUIString(@"settings");
+    self.view.backgroundColor = UIColor.systemBackgroundColor;
+
+    UILabel *label = [UILabel new];
+    label.text = PGBLocalizedUIString(@"style");
+    label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:label];
+
+    UISegmentedControl *segmented = [[UISegmentedControl alloc]
+        initWithItems:@[PGBLocalizedUIString(@"standard"),
+                        PGBLocalizedUIString(@"floating")]];
+    segmented.selectedSegmentIndex = PGBBarStyle();
+    segmented.translatesAutoresizingMaskIntoConstraints = NO;
+    [segmented addTarget:self action:@selector(styleChanged:)
+        forControlEvents:UIControlEventValueChanged];
+    [self.view addSubview:segmented];
+
+    UILabel *note = [UILabel new];
+    note.text = PGBLocalizedUIString(@"styleNote");
+    note.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    note.textColor = UIColor.secondaryLabelColor;
+    note.numberOfLines = 0;
+    note.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:note];
+
+    UILayoutGuide *guide = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [label.topAnchor constraintEqualToAnchor:guide.topAnchor constant:24],
+        [label.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor constant:20],
+        [label.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor constant:-20],
+        [segmented.topAnchor constraintEqualToAnchor:label.bottomAnchor constant:12],
+        [segmented.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor constant:20],
+        [segmented.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor constant:-20],
+        [note.topAnchor constraintEqualToAnchor:segmented.bottomAnchor constant:12],
+        [note.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor constant:20],
+        [note.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor constant:-20],
+    ]];
+}
+
+- (void)pgbClose { [self dismissViewControllerAnimated:YES completion:nil]; }
+
+- (void)styleChanged:(UISegmentedControl *)segmented {
+    PGBSetBarStyle(segmented.selectedSegmentIndex);
+    PGBWriteLog([NSString stringWithFormat:@"bar style changed to %ld",
+                 (long)segmented.selectedSegmentIndex]);
+    if (self.hostWindow) PGBSyncWindow(self.hostWindow, YES);
+}
+
+@end
+
+static void PGBPresentSettings(UIWindow *window) {
+    UIViewController *top = window.rootViewController;
+    while (top.presentedViewController) top = top.presentedViewController;
+    if (!top || [top isKindOfClass:PGBSettingsViewController.class]) return;
+    PGBSettingsViewController *settings = [PGBSettingsViewController new];
+    settings.hostWindow = window;
+    UINavigationController *nav =
+        [[UINavigationController alloc] initWithRootViewController:settings];
+    settings.navigationItem.rightBarButtonItem =
+        [[UIBarButtonItem alloc] initWithTitle:PGBLocalizedUIString(@"close")
+                                         style:UIBarButtonItemStyleDone
+                                        target:settings
+                                        action:@selector(pgbClose)];
+    if (@available(iOS 15.0, *)) {
+        nav.sheetPresentationController.detents =
+            @[UISheetPresentationControllerDetent.mediumDetent];
+        nav.sheetPresentationController.prefersGrabberVisible = YES;
+    }
+    [top presentViewController:nav animated:YES completion:nil];
 }
 
 static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
@@ -473,6 +696,12 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
     PGBTabDelegate *delegate = [PGBTabDelegate new];
     delegate.window = window;
     bar.delegate = delegate;
+    UILongPressGestureRecognizer *profileLongPress =
+        [[UILongPressGestureRecognizer alloc] initWithTarget:delegate
+                                                    action:@selector(handleProfileLongPress:)];
+    profileLongPress.minimumPressDuration = 0.45;
+    profileLongPress.cancelsTouchesInView = YES;
+    [bar addGestureRecognizer:profileLongPress];
     objc_setAssociatedObject(window, PGBDelegateKey, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(window, PGBBarKey, bar, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [window addSubview:bar];

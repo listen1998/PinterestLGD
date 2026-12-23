@@ -42,6 +42,11 @@ From `scan.txt` (402×874, safe-area bottom 34):
 - Follows the host's `isPINTabBarHidden` and presented view controllers.
 - **Recovery switch:** three-finger long-press anywhere toggles the tweak.
   Off fully restores the original bar; the choice persists across launches.
+- **Settings:** long-press 我的 (Profile) to switch between standard
+  geometry (aligned with the system tab bar) and the legacy floating
+  geometry (higher, narrower); the choice persists.
+- Tapping 首页 while already on home scrolls to top; tapping again at
+  the top refreshes.
 
 ## Build
 
@@ -77,7 +82,7 @@ the older Theos probe and is no longer built by default.
 ## Roadmap
 
 1. Skeleton: hide original, native glass bar, tap forwarding, toggle. ← now
-2. Click semantics: reselection (pop-to-root/refresh), selected-state sync.
+2. Click semantics: home reselection scroll-to-top/refresh (done), selected-state sync.
 3. Visibility following: detail/search/keyboard/modal edge cases.
 4. Icons: drawn P logo/search/profile + labels (done early), badges still to do.
 5. Original long-press forwarding (`tabbarLongPressed:`).
