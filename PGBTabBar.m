@@ -5,8 +5,10 @@
 // step only does the skeleton, narrowly:
 //   * locate the original bar as the common superview of the three
 //     accessibility-identified tab buttons and hide that one container;
-//   * install the native bar with SF Symbol icons (no frozen screenshots,
-//     no manual appearance override — the system glass must not be masked);
+//   * install the native bar with Pinterest's own button artwork, captured
+//     from the original buttons in each state and cached, plus text labels
+//     (no hand-drawn icons, no manual appearance override — the system
+//     glass must not be masked);
 //   * forward taps to the host controller's setSelectedIndex: and log the
 //     host state before/after so the index mapping is verified on device;
 //   * follow the host's isPINTabBarHidden and presented controllers;
@@ -165,6 +167,156 @@ static UIView *PGBCommonContainer(NSArray<UIView *> *buttons, UIWindow *window) 
     return nil;
 }
 
+#pragma mark - Pinterest's own icons (captured, not redrawn)
+
+// The original buttons carry Pinterest's artwork (including the selected
+// pill and any profile avatar). Capture each button as-is in whichever
+// state it is currently in, cache it on disk, and use the pair as the
+// item's image/selectedImage. A state not seen yet falls back to the other
+// state until the user visits that tab once; after that both are cached.
+static NSMutableDictionary<NSString *, UIImage *> *PGBIconImages = nil;
+static NSMutableSet<NSString *> *PGBCapturedIconKeys = nil;
+
+static NSString *PGBIconKey(NSString *identifier, BOOL selected) {
+    return [NSString stringWithFormat:@"%@-%@", identifier, selected ? @"selected" : @"unselected"];
+}
+
+static NSURL *PGBIconCacheURL(NSString *key) {
+    NSURL *docs = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory
+                                                       inDomains:NSUserDomainMask].firstObject;
+    if (!docs) return nil;
+    NSURL *dir = [docs URLByAppendingPathComponent:@"PGBIcons" isDirectory:YES];
+    [NSFileManager.defaultManager createDirectoryAtURL:dir
+                           withIntermediateDirectories:YES attributes:nil error:nil];
+    return [dir URLByAppendingPathComponent:[key stringByAppendingPathExtension:@"png"]];
+}
+
+static UIImage *PGBCropToContent(UIImage *image) {
+    CGImageRef cgImage = image.CGImage;
+    if (!cgImage) return nil;
+    size_t width = CGImageGetWidth(cgImage);
+    size_t height = CGImageGetHeight(cgImage);
+    if (width == 0 || height == 0) return nil;
+    uint8_t *pixels = calloc(width * height * 4, 1);
+    if (!pixels) return nil;
+    CGContextRef context = CGBitmapContextCreate(pixels, width, height, 8, width * 4,
+                                                 CGColorSpaceCreateDeviceRGB(),
+                                                 kCGImageAlphaPremultipliedLast);
+    if (!context) { free(pixels); return nil; }
+    CGContextDrawImage(context, CGRectMake(0, 0, width, height), cgImage);
+    CGContextRelease(context);
+
+    NSInteger minX = (NSInteger)width, minY = (NSInteger)height, maxX = -1, maxY = -1;
+    for (size_t y = 0; y < height; y++) {
+        for (size_t x = 0; x < width; x++) {
+            if (pixels[(y * width + x) * 4 + 3] > 8) {
+                if ((NSInteger)x < minX) minX = (NSInteger)x;
+                if ((NSInteger)x > maxX) maxX = (NSInteger)x;
+                if ((NSInteger)y < minY) minY = (NSInteger)y;
+                if ((NSInteger)y > maxY) maxY = (NSInteger)y;
+            }
+        }
+    }
+    free(pixels);
+    if (maxX < 0) return nil; // Blank snapshot (hidden/transition); retry later.
+
+    CGFloat pad = 4;
+    CGRect rect = CGRectMake(MAX(minX - pad, 0), MAX(minY - pad, 0),
+                             MIN(maxX - minX + 1 + pad * 2, (NSInteger)width),
+                             MIN(maxY - minY + 1 + pad * 2, (NSInteger)height));
+    CGImageRef cropped = CGImageCreateWithImageInRect(cgImage, rect);
+    if (!cropped) return nil;
+    UIImage *result = [UIImage imageWithCGImage:cropped scale:image.scale
+                                    orientation:image.imageOrientation];
+    CGImageRelease(cropped);
+    return result;
+}
+
+static UIImage *PGBResizeToHeight(UIImage *image, CGFloat height) {
+    if (!image || image.size.height <= 0) return image;
+    CGFloat width = image.size.width * height / image.size.height;
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+    format.opaque = NO;
+    UIGraphicsImageRenderer *renderer =
+        [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(width, height) format:format];
+    return [renderer imageWithActions:^(__unused UIGraphicsImageRendererContext *context) {
+        [image drawInRect:CGRectMake(0, 0, width, height)];
+    }];
+}
+
+static UIImage *PGBSnapshotButton(UIView *button) {
+    if (!button || CGRectIsEmpty(button.bounds)) return nil;
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+    format.opaque = NO;
+    UIGraphicsImageRenderer *renderer =
+        [[UIGraphicsImageRenderer alloc] initWithSize:button.bounds.size format:format];
+    UIImage *snapshot = [renderer imageWithActions:^(__unused UIGraphicsImageRendererContext *context) {
+        [button drawViewHierarchyInRect:button.bounds afterScreenUpdates:NO];
+    }];
+    UIImage *cropped = PGBCropToContent(snapshot);
+    return cropped ? PGBResizeToHeight(cropped, 26) : nil;
+}
+
+static void PGBLoadCachedIcons(void) {
+    if (!PGBIconImages) PGBIconImages = [NSMutableDictionary dictionary];
+    if (!PGBCapturedIconKeys) PGBCapturedIconKeys = [NSMutableSet set];
+    for (NSString *identifier in PGBTabIdentifiers()) {
+        for (NSNumber *selected in @[@NO, @YES]) {
+            NSString *key = PGBIconKey(identifier, selected.boolValue);
+            if (PGBIconImages[key]) continue;
+            NSURL *url = PGBIconCacheURL(key);
+            UIImage *image = url ? [UIImage imageWithContentsOfFile:url.path] : nil;
+            if (image) PGBIconImages[key] = image;
+        }
+    }
+}
+
+// Returns YES when a new state was captured and items should be refreshed.
+static BOOL PGBCaptureIcons(UIView *container, NSArray<UIView *> *buttons,
+                            NSUInteger hostIndex, BOOL hostIndexFound) {
+    PGBLoadCachedIcons();
+    BOOL changed = NO;
+    BOOL wasHidden = container.hidden;
+    if (wasHidden) container.hidden = NO; // Same runloop turn; no frame is presented.
+    for (NSUInteger i = 0; i < buttons.count; i++) {
+        UIView *button = buttons[i];
+        NSString *identifier = button.accessibilityIdentifier;
+        if (![PGBTabIdentifiers() containsObject:identifier]) continue;
+        BOOL traitSelected = (button.accessibilityTraits & UIAccessibilityTraitSelected) != 0;
+        BOOL indexSelected = hostIndexFound && hostIndex == i;
+        if (hostIndexFound && traitSelected != indexSelected) continue; // Mid-transition.
+        BOOL selected = hostIndexFound ? indexSelected : traitSelected;
+        NSString *key = PGBIconKey(identifier, selected);
+        if ([PGBCapturedIconKeys containsObject:key]) continue;
+        UIImage *image = PGBSnapshotButton(button);
+        if (!image) continue;
+        PGBIconImages[key] = image;
+        [PGBCapturedIconKeys addObject:key];
+        NSURL *url = PGBIconCacheURL(key);
+        if (url) [UIImagePNGRepresentation(image) writeToURL:url atomically:YES];
+        PGBWriteLog([NSString stringWithFormat:@"captured icon %@ size=%@",
+                     key, NSStringFromCGSize(image.size)]);
+        changed = YES;
+    }
+    container.hidden = wasHidden;
+    return changed;
+}
+
+static void PGBApplyIcons(UITabBar *bar) {
+    PGBLoadCachedIcons();
+    for (UITabBarItem *item in bar.items) {
+        NSString *identifier = item.accessibilityIdentifier;
+        UIImage *unselected = PGBIconImages[PGBIconKey(identifier, NO)];
+        UIImage *selected = PGBIconImages[PGBIconKey(identifier, YES)];
+        UIImage *image = unselected ?: selected;
+        UIImage *selectedImage = selected ?: unselected;
+        if (image) item.image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+        if (selectedImage) {
+            item.selectedImage = [selectedImage imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+        }
+    }
+}
+
 #pragma mark - Native bar
 
 static CGRect PGBBarFrame(UIWindow *window) {
@@ -253,26 +405,21 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
         bar.unselectedItemTintColor = UIColor.secondaryLabelColor;
     }
 
-    NSArray<NSString *> *symbols = @[@"house", @"magnifyingglass", @"bookmark"];
-    NSArray<NSString *> *selectedSymbols = @[@"house.fill", @"magnifyingglass", @"bookmark.fill"];
     NSArray<NSString *> *fallbackLabels = @[@"首頁", @"搜尋", @"已儲存"];
-    UIImageSymbolConfiguration *config =
-        [UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightSemibold];
-
     NSMutableArray<UITabBarItem *> *items = [NSMutableArray array];
     for (NSUInteger i = 0; i < PGBTabIdentifiers().count; i++) {
-        UIImage *image = [UIImage systemImageNamed:symbols[i] withConfiguration:config];
-        UIImage *selectedImage = [UIImage systemImageNamed:selectedSymbols[i] withConfiguration:config];
-        // Icon-only, like the original bar; the label stays for VoiceOver.
-        UITabBarItem *item = [[UITabBarItem alloc] initWithTitle:nil
-                                                           image:image
-                                                   selectedImage:selectedImage];
-        item.accessibilityIdentifier = PGBTabIdentifiers()[i];
         NSString *label = (i < buttons.count) ? buttons[i].accessibilityLabel : nil;
-        item.accessibilityLabel = label.length ? label : fallbackLabels[i];
+        if (!label.length) label = fallbackLabels[i];
+        // Pinterest's own artwork (applied below) plus its text label.
+        UITabBarItem *item = [[UITabBarItem alloc] initWithTitle:label
+                                                           image:nil
+                                                   selectedImage:nil];
+        item.accessibilityIdentifier = PGBTabIdentifiers()[i];
+        item.accessibilityLabel = label;
         [items addObject:item];
     }
     bar.items = items;
+    PGBApplyIcons(bar);
     bar.selectedItem = items.firstObject;
 
     PGBTabDelegate *delegate = [PGBTabDelegate new];
@@ -433,9 +580,15 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     }
 
     id controller = PGBFindTabController(window.rootViewController, [NSMutableSet set]);
+    BOOL captureIndexFound = NO;
+    NSUInteger captureIndex = PGBHostSelectedIndex(controller, &captureIndexFound);
+    BOOL iconsChanged = PGBCaptureIcons(container, buttons, captureIndex, captureIndexFound);
+
     UITabBar *bar = objc_getAssociatedObject(window, PGBBarKey);
     if (!bar || bar.superview != window) {
         bar = PGBInstallBar(window, buttons);
+    } else if (iconsChanged) {
+        PGBApplyIcons(bar);
     }
     PGBTabDelegate *delegate = objc_getAssociatedObject(window, PGBDelegateKey);
     delegate.hostController = controller;
