@@ -410,8 +410,18 @@ static void PGBHandleHomeReselection(UIWindow *window, id controller) {
     if (now - lastHandled < 0.7) return; // drag selection re-fires
     lastHandled = now;
 
+    // Pinterest's own reselection handler, found in the host method dump:
+    // pu_handleSecondTabTap. The original buttons are plain _ASDisplayViews
+    // (no control actions, accessibilityActivate returns NO), so this is
+    // the corresponding method for scroll-to-top / refresh.
+    SEL secondTap = sel_registerName("pu_handleSecondTabTap");
+    if (controller && [controller respondsToSelector:secondTap]) {
+        PGBWriteLog(@"home reselected: calling host pu_handleSecondTabTap");
+        ((void (*)(id, SEL))objc_msgSend)(controller, secondTap);
+        return;
+    }
     if (window && PGBActivateOriginalTabButton(window, @"tab-bar-button-home")) {
-        return; // Pinterest's own handler does scroll-to-top / refresh.
+        return;
     }
 
     UIScrollView *scrollView = window ? PGBMainScrollView(window) : nil;
@@ -473,7 +483,19 @@ static void PGBPresentSettings(UIWindow *window);
             CGFloat bx = [b convertRect:b.bounds toView:self.window].origin.x;
             return ax < bx ? NSOrderedAscending : NSOrderedDescending;
         }];
-        UIView *profile = tabButtons[2];
+        // The bar's hierarchy contains two sets of tab buttons; dedupe by
+        // x so index 2 is really Profile, not a duplicate Search button.
+        NSMutableArray<UIView *> *unique = [NSMutableArray array];
+        for (UIView *button in tabButtons) {
+            CGFloat x = [button convertRect:button.bounds toView:self.window].origin.x;
+            BOOL duplicate = NO;
+            for (UIView *kept in unique) {
+                CGFloat keptX = [kept convertRect:kept.bounds toView:self.window].origin.x;
+                if (fabs(keptX - x) < 1) { duplicate = YES; break; }
+            }
+            if (!duplicate) [unique addObject:button];
+        }
+        UIView *profile = unique.count >= 3 ? unique[2] : tabButtons.lastObject;
         return CGRectInset([profile convertRect:profile.bounds toView:self.window], -8, -8);
     }
     CGRect frame = bar.frame;
