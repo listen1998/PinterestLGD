@@ -82,6 +82,17 @@ static id PGBCallObject(id target, NSString *selectorName) {
     return ((id (*)(id, SEL))objc_msgSend)(target, selector);
 }
 
+// selectedTab is an enum (NSInteger), not an object: on the home tab it
+// reads back as 0/nil, after switching it is 1/2 — formatting that as %@
+// dereferences a wild pointer and crashes. Always read it as an integer.
+static NSInteger PGBHostSelectedTab(id controller, BOOL *outFound) {
+    SEL selector = sel_registerName("selectedTab");
+    BOOL found = controller && [controller respondsToSelector:selector];
+    if (outFound) *outFound = found;
+    if (!found) return -1;
+    return ((NSInteger (*)(id, SEL))objc_msgSend)(controller, selector);
+}
+
 static BOOL PGBCallBool(id target, NSString *selectorName, BOOL *outFound) {
     SEL selector = sel_registerName(selectorName.UTF8String);
     BOOL found = target && [target respondsToSelector:selector];
@@ -187,14 +198,23 @@ static void PGBSyncWindow(UIWindow *window, BOOL force);
 
     BOOL foundIndex = NO;
     NSUInteger before = PGBHostSelectedIndex(controller, &foundIndex);
-    id selectedTab = PGBCallObject(controller, @"selectedTab");
+    BOOL foundTab = NO;
+    NSInteger tabBefore = PGBHostSelectedTab(controller, &foundTab);
     PGBWriteLog([NSString stringWithFormat:
         @"tap %@ index=%lu reselected=%d host=%@ selectedIndexBefore=%@ selectedTabBefore=%@",
         item.accessibilityIdentifier, (unsigned long)index,
         (foundIndex && before == index),
         controller ? NSStringFromClass([controller class]) : @"nil",
         foundIndex ? @(before) : @"unknown",
-        selectedTab ?: @"nil"]);
+        foundTab ? @(tabBefore) : @"unknown"]);
+
+    if (foundIndex && before == index) {
+        // Already there (drag selection re-fires, or a reselection).
+        // Forwarding again risks re-entering the host transition;
+        // reselection semantics are step 2.
+        PGBWriteLog(@"tap skipped: host already on this index");
+        return;
+    }
 
     SEL selector = sel_registerName("setSelectedIndex:");
     if (controller && [controller respondsToSelector:selector]) {
@@ -209,10 +229,12 @@ static void PGBSyncWindow(UIWindow *window, BOOL force);
                    dispatch_get_main_queue(), ^{
         BOOL foundAfter = NO;
         NSUInteger after = PGBHostSelectedIndex(weakController, &foundAfter);
+        BOOL foundTabAfter = NO;
+        NSInteger tabAfter = PGBHostSelectedTab(weakController, &foundTabAfter);
         PGBWriteLog([NSString stringWithFormat:@"after tap index=%lu selectedIndex=%@ selectedTab=%@",
                      (unsigned long)index,
                      foundAfter ? @(after) : @"unknown",
-                     PGBCallObject(weakController, @"selectedTab") ?: @"nil"]);
+                     foundTabAfter ? @(tabAfter) : @"unknown"]);
         if (self.window) PGBSyncWindow(self.window, YES);
     });
 }
@@ -351,6 +373,7 @@ static void PGBInstallToggle(UIWindow *window) {
 static __weak UIView *PGBCachedContainer = nil;
 static NSTimeInterval PGBLastSync = 0;
 static BOOL PGBLoggedMissingButtons = NO;
+static NSString *PGBLastVisibilityState = nil;
 
 static void PGBSyncWindow(UIWindow *window, BOOL force) {
     if (!window || !window.rootViewController) return;
@@ -366,7 +389,16 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     PGBInstallToggle(window);
 
     NSMutableDictionary<NSString *, UIView *> *found = [NSMutableDictionary dictionary];
-    PGBCollectTabButtons(window, found);
+    // Cheap path first: the cached container's subtree is tiny. Only fall
+    // back to a full-window search when it no longer holds the buttons
+    // (first run, or the host rebuilt its bar).
+    if (PGBCachedContainer && PGBCachedContainer.window == window) {
+        PGBCollectTabButtons(PGBCachedContainer, found);
+    }
+    if (found.count != PGBTabIdentifiers().count) {
+        [found removeAllObjects];
+        PGBCollectTabButtons(window, found);
+    }
     NSMutableArray<UIView *> *buttons = [NSMutableArray array];
     for (NSString *identifier in PGBTabIdentifiers()) {
         if (found[identifier]) [buttons addObject:found[identifier]];
@@ -420,6 +452,15 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     // its visibility back to the host instead of forcing it visible.
     container.hidden = enabled ? YES : (hostHiddenFound ? hostHidden : NO);
     bar.hidden = !enabled || (hostHiddenFound && hostHidden) || presented;
+
+    NSString *visibilityState = [NSString stringWithFormat:
+        @"enabled=%d hostHidden=%@ presented=%d barHidden=%d containerHidden=%d",
+        enabled, hostHiddenFound ? @(hostHidden) : @"unknown",
+        presented, bar.hidden, container.hidden];
+    if (![visibilityState isEqualToString:PGBLastVisibilityState]) {
+        PGBLastVisibilityState = visibilityState;
+        PGBWriteLog([NSString stringWithFormat:@"visibility %@", visibilityState]);
+    }
 
     BOOL indexFound = NO;
     NSUInteger hostIndex = PGBHostSelectedIndex(controller, &indexFound);
@@ -486,11 +527,16 @@ static NSString *PGBBuildReport(UIWindow *window) {
     NSUInteger hostIndex = PGBHostSelectedIndex(controller, &indexFound);
     BOOL hostHiddenFound = NO;
     BOOL hostHidden = PGBCallBool(controller, @"isPINTabBarHidden", &hostHiddenFound);
-    [report appendFormat:@"host=%@ selectedIndex=%@ selectedTab=%@ isPINTabBarHidden=%@\n",
+    BOOL tabFound = NO;
+    NSInteger hostTab = PGBHostSelectedTab(controller, &tabFound);
+    [report appendFormat:@"host=%@ selectedIndex=%@ selectedTab=%@ isPINTabBarHidden=%@ presented=%@\n",
      controller ? NSStringFromClass([controller class]) : @"nil",
      indexFound ? @(hostIndex) : @"unknown",
-     PGBCallObject(controller, @"selectedTab") ?: @"nil",
-     hostHiddenFound ? @(hostHidden) : @"unknown"];
+     tabFound ? @(hostTab) : @"unknown",
+     hostHiddenFound ? @(hostHidden) : @"unknown",
+     window.rootViewController.presentedViewController
+         ? NSStringFromClass(window.rootViewController.presentedViewController.class)
+         : @"nil"];
 
     UIView *container = PGBCachedContainer;
     [report appendFormat:@"originalContainer=%@ frame=%@ hidden=%d\n",
@@ -592,6 +638,15 @@ static void PGBShowReport(UIWindow *window) {
                         UIWindow *window = UIApplication.sharedApplication.keyWindow;
                         if (window) PGBSyncWindow(window, YES);
                     }];
+        // Layout alone does not always fire after returning from a detail
+        // page or dismissing a sheet, which left the bar hidden. A slow
+        // periodic sync is the safety net; it is cheap because sync uses
+        // the cached container subtree and throttles itself.
+        [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES
+                                          block:^(__unused NSTimer *timer) {
+            UIWindow *window = UIApplication.sharedApplication.keyWindow;
+            if (window) PGBSyncWindow(window, NO);
+        }];
         PGBWriteLog(@"loaded (step 1)");
     });
 }
