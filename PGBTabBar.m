@@ -32,6 +32,7 @@ static const void *PGBBarKey = &PGBBarKey;
 static const void *PGBDelegateKey = &PGBDelegateKey;
 static const void *PGBToggleTargetKey = &PGBToggleTargetKey;
 static const void *PGBSyncScheduledKey = &PGBSyncScheduledKey;
+static const void *PGBProfileLongPressKey = &PGBProfileLongPressKey;
 static const NSInteger PGBBarTag = 0x504742; // "PGB"
 static NSString *const PGBEnabledDefaultsKey = @"PGBEnabled";
 static NSString *const PGBBarStyleDefaultsKey = @"PGBBarStyle"; // 0 standard, 1 floating (legacy)
@@ -360,15 +361,63 @@ static UIScrollView *PGBMainScrollView(UIWindow *window) {
     return best;
 }
 
+
+// Activate Pinterest's own tab button so the host runs its original
+// reselection behaviour (scroll to top, then refresh) instead of our
+// approximation. The original container is hidden by us, so unhide the
+// chain for the duration of the call (alpha 0, restored in the same
+// runloop turn — nothing renders in between).
+static BOOL PGBActivateOriginalTabButton(UIWindow *window, NSString *identifier) {
+    NSMutableDictionary<NSString *, UIView *> *found = [NSMutableDictionary dictionary];
+    PGBCollectTabButtons(window, found);
+    UIView *button = found[identifier];
+    if (!button) {
+        PGBWriteLog([NSString stringWithFormat:@"original button %@ not found", identifier]);
+        return NO;
+    }
+    NSMutableArray<UIView *> *hiddenChain = [NSMutableArray array];
+    for (UIView *view = button; view && view != window; view = view.superview) {
+        if (view.hidden) [hiddenChain addObject:view];
+    }
+    UIView *container = hiddenChain.lastObject;
+    CGFloat savedAlpha = container ? container.alpha : 1;
+    if (container) container.alpha = 0;
+    for (UIView *view in hiddenChain) view.hidden = NO;
+
+    BOOL activated = NO;
+    if ([button isKindOfClass:UIControl.class]) {
+        [(UIControl *)button sendActionsForControlEvents:UIControlEventTouchUpInside];
+        activated = YES;
+        PGBWriteLog([NSString stringWithFormat:
+            @"activated original %@ via UIControl (%@)", identifier,
+            NSStringFromClass(button.class)]);
+    } else {
+        activated = [button accessibilityActivate];
+        PGBWriteLog([NSString stringWithFormat:
+            @"activated original %@ via accessibilityActivate=%d (%@, recognizers=%@)",
+            identifier, activated, NSStringFromClass(button.class),
+            [button.gestureRecognizers valueForKey:@"class"] ?: @[]]);
+    }
+
+    for (UIView *view in hiddenChain) view.hidden = YES;
+    if (container) container.alpha = savedAlpha;
+    return activated;
+}
+
 static void PGBHandleHomeReselection(UIWindow *window, id controller) {
     static NSTimeInterval lastHandled = 0;
     NSTimeInterval now = [NSDate date].timeIntervalSince1970;
     if (now - lastHandled < 0.7) return; // drag selection re-fires
     lastHandled = now;
 
+    if (window && PGBActivateOriginalTabButton(window, @"tab-bar-button-home")) {
+        return; // Pinterest's own handler does scroll-to-top / refresh.
+    }
+
     UIScrollView *scrollView = window ? PGBMainScrollView(window) : nil;
     if (scrollView) {
-        CGFloat top = -scrollView.adjustedContentInset.top;
+        CGFloat top = -MAX(scrollView.adjustedContentInset.top,
+                           scrollView.contentInset.top + scrollView.safeAreaInsets.top);
         if (scrollView.contentOffset.y > top + 2) {
             PGBWriteLog([NSString stringWithFormat:
                 @"home reselected: scroll to top (offset %.0f -> %.0f, %@)",
@@ -395,7 +444,7 @@ static void PGBHandleHomeReselection(UIWindow *window, id controller) {
     }
 }
 
-@interface PGBTabDelegate : NSObject <UITabBarDelegate>
+@interface PGBTabDelegate : NSObject <UITabBarDelegate, UIGestureRecognizerDelegate>
 @property (nonatomic, weak) UIWindow *window;
 @property (nonatomic, weak) id hostController;
 @end
@@ -405,13 +454,9 @@ static void PGBPresentSettings(UIWindow *window);
 
 @implementation PGBTabDelegate
 
-- (void)handleProfileLongPress:(UILongPressGestureRecognizer *)recognizer {
-    if (recognizer.state != UIGestureRecognizerStateBegan) return;
-    UITabBar *bar = (UITabBar *)recognizer.view;
-    CGPoint point = [recognizer locationInView:bar];
-    // Only the Profile item opens settings. Locate the real tab buttons
-    // (the platter is centred in standard style, so bar thirds would
-    // misjudge); fall back to the right third if they are not found.
+- (CGRect)profileItemFrameInWindow {
+    UITabBar *bar = objc_getAssociatedObject(self.window, PGBBarKey);
+    if (!bar || bar.hidden || !self.window) return CGRectNull;
     NSMutableArray<UIView *> *tabButtons = [NSMutableArray array];
     NSMutableArray<UIView *> *stack = [bar.subviews mutableCopy];
     while (stack.count) {
@@ -422,20 +467,38 @@ static void PGBPresentSettings(UIWindow *window);
         }
         [stack addObjectsFromArray:view.subviews];
     }
-    BOOL onProfile = NO;
     if (tabButtons.count >= 3) {
         [tabButtons sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
-            CGFloat ax = [a convertRect:a.bounds toView:bar].origin.x;
-            CGFloat bx = [b convertRect:b.bounds toView:bar].origin.x;
+            CGFloat ax = [a convertRect:a.bounds toView:self.window].origin.x;
+            CGFloat bx = [b convertRect:b.bounds toView:self.window].origin.x;
             return ax < bx ? NSOrderedAscending : NSOrderedDescending;
         }];
         UIView *profile = tabButtons[2];
-        CGRect profileFrame = CGRectInset([profile convertRect:profile.bounds toView:bar], -8, -8);
-        onProfile = CGRectContainsPoint(profileFrame, point);
-    } else {
-        onProfile = point.x >= bar.bounds.size.width * 2.0 / 3.0;
+        return CGRectInset([profile convertRect:profile.bounds toView:self.window], -8, -8);
     }
-    if (!onProfile) return;
+    CGRect frame = bar.frame;
+    frame.origin.x += frame.size.width * 2.0 / 3.0;
+    frame.size.width /= 3.0;
+    return frame;
+}
+
+// The recognizer lives on the window: attached to the bar itself it never
+// fired (the system's own tab-bar gestures win). shouldReceiveTouch keeps
+// it scoped to the Profile item so it cannot interfere elsewhere.
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
+       shouldReceiveTouch:(UITouch *)touch {
+    CGRect profileFrame = [self profileItemFrameInWindow];
+    if (CGRectIsNull(profileFrame)) return NO;
+    return CGRectContainsPoint(profileFrame, [touch locationInView:self.window]);
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
+    shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other {
+    return YES;
+}
+
+- (void)handleProfileLongPress:(UILongPressGestureRecognizer *)recognizer {
+    if (recognizer.state != UIGestureRecognizerStateBegan) return;
     PGBWriteLog(@"profile long-press: opening settings");
     [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
     if (self.window) PGBPresentSettings(self.window);
@@ -696,12 +759,17 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
     PGBTabDelegate *delegate = [PGBTabDelegate new];
     delegate.window = window;
     bar.delegate = delegate;
-    UILongPressGestureRecognizer *profileLongPress =
-        [[UILongPressGestureRecognizer alloc] initWithTarget:delegate
-                                                    action:@selector(handleProfileLongPress:)];
-    profileLongPress.minimumPressDuration = 0.45;
-    profileLongPress.cancelsTouchesInView = YES;
-    [bar addGestureRecognizer:profileLongPress];
+    if (!objc_getAssociatedObject(window, PGBProfileLongPressKey)) {
+        UILongPressGestureRecognizer *profileLongPress =
+            [[UILongPressGestureRecognizer alloc] initWithTarget:delegate
+                                                        action:@selector(handleProfileLongPress:)];
+        profileLongPress.minimumPressDuration = 0.45;
+        profileLongPress.cancelsTouchesInView = YES;
+        profileLongPress.delegate = delegate;
+        [window addGestureRecognizer:profileLongPress];
+        objc_setAssociatedObject(window, PGBProfileLongPressKey, profileLongPress,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     objc_setAssociatedObject(window, PGBDelegateKey, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(window, PGBBarKey, bar, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [window addSubview:bar];
@@ -982,6 +1050,56 @@ static NSString *PGBBuildReport(UIWindow *window) {
      bar ? NSStringFromCGRect(bar.frame) : @"-",
      bar.hidden, bar.selectedItem.accessibilityIdentifier ?: @"nil"];
 
+
+    // Diagnostics for reselection/long-press forwarding: what the
+    // original buttons actually are, and which tab-related methods the
+    // host exposes.
+    NSMutableDictionary<NSString *, UIView *> *originalButtons = [NSMutableDictionary dictionary];
+    PGBCollectTabButtons(window, originalButtons);
+    for (NSString *identifier in PGBTabIdentifiers()) {
+        UIView *button = originalButtons[identifier];
+        NSMutableArray<NSString *> *recognizers = [NSMutableArray array];
+        for (UIGestureRecognizer *recognizer in button.gestureRecognizers) {
+            [recognizers addObject:NSStringFromClass(recognizer.class)];
+        }
+        NSString *targets = @"-";
+        if ([button isKindOfClass:UIControl.class]) {
+            NSMutableArray<NSString *> *actions = [NSMutableArray array];
+            for (id target in [(UIControl *)button allTargets]) {
+                for (NSString *action in [(UIControl *)button
+                        actionsForTarget:target
+                        forControlEvent:UIControlEventTouchUpInside]) {
+                    [actions addObject:[NSString stringWithFormat:@"%@.%@",
+                                        NSStringFromClass([target class]), action]];
+                }
+            }
+            targets = [actions componentsJoinedByString:@", "];
+        }
+        [report appendFormat:@"originalButton %@ class=%@ recognizers=%@ targets=%@\n",
+         identifier,
+         button ? NSStringFromClass(button.class) : @"nil",
+         [recognizers componentsJoinedByString:@", "], targets];
+    }
+    if (controller) {
+        NSMutableArray<NSString *> *methods = [NSMutableArray array];
+        Class cls = [controller class];
+        while (cls && cls != NSObject.class) {
+            unsigned int count = 0;
+            Method *list = class_copyMethodList(cls, &count);
+            for (unsigned int i = 0; i < count; i++) {
+                NSString *name = NSStringFromSelector(method_getName(list[i]));
+                NSString *lower = name.lowercaseString;
+                if ([lower containsString:@"tab"] || [lower containsString:@"refresh"] ||
+                    [lower containsString:@"scrolltotop"]) {
+                    [methods addObject:name];
+                }
+            }
+            free(list);
+            cls = class_getSuperclass(cls);
+        }
+        [report appendFormat:@"hostTabMethods=%@\n",
+         [methods componentsJoinedByString:@", "]];
+    }
     [report appendString:@"\nBOTTOM HIERARCHY\n"];
     NSUInteger visited = 0;
     PGBAppendBottomViews(window, window, 0, report, &visited);
