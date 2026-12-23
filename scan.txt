@@ -1,8 +1,8 @@
 Pinterest Glass Bar report
 iOS 27.3 enabled=1 window=PIWindow bounds={{0, 0}, {402, 874}} safeBottom=34.0 root=CBLRootViewController
-host=PINMainViewController selectedIndex=0 selectedTab=nil isPINTabBarHidden=0
+host=PINMainViewController selectedIndex=2 selectedTab=7 isPINTabBarHidden=0 presented=nil
 originalContainer=_ASDisplayView frame={{0, 788}, {402, 86}} hidden=1
-nativeBar frame={{12, 786}, {378, 78}} hidden=0 selected=tab-bar-button-home
+nativeBar frame={{12, 786}, {378, 78}} hidden=0 selected=tab-bar-button-profile
 
 BOTTOM HIERARCHY
 PIWindow frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
@@ -13,118 +13,106 @@ PIWindow frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
           UILayoutContainerView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
             UINavigationTransitionView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
               UIViewControllerWrapperView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
-                _ASDisplayView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 id= label=動態選擇器 traits=0x0
-                  _UIPageViewControllerContentView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
-                    _UIQueuingScrollView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
-                      UIView frame=(-402.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
-                      UIView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
-                        _ASDisplayView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
-                          ASCollectionView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
-                            _UITouchPassthroughView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
-                            _ASCollectionViewCell frame=(4.0, 268.0, 195.0, 426.0) hidden=0 alpha=1.00
-                              UIView frame=(4.0, 268.0, 195.0, 426.0) hidden=0 alpha=1.00
-                                _ASDisplayView frame=(4.0, 268.0, 195.0, 426.0) hidden=0 alpha=1.00 id=pin-wrapper-cell-node label= traits=0x0
-                                  _ASDisplayView frame=(4.0, 268.0, 195.0, 426.0) hidden=0 alpha=1.00 id=pin-grid-view label=Pin 來自 De Bruyne Rodolphe traits=0x0
-                                    _ASDisplayView frame=(4.0, 268.0, 195.0, 408.0) hidden=0 alpha=1.00
-                                      _ASDisplayView frame=(4.0, 268.0, 195.0, 408.0) hidden=0 alpha=1.00
-                                    _ASDisplayView frame=(4.0, 636.0, 195.0, 40.0) hidden=0 alpha=1.00
-                                      _ASDisplayView frame=(167.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00 id=one-tap-save-button label= traits=0x1
-                                        _ASDisplayView frame=(167.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
-                                        _ASDisplayView frame=(167.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
-                                        _TtC14GestaltTextureP33_BA799C915395233A1EAFA768C97ED8A628LifecycleObservingEffectView frame=(167.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
-                                        _UIVisualEffectBackdropView frame=(167.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
-                                        UIView frame=(167.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
-                                        UIView frame=(167.0, 644.0, 24.0, 24.0) hidden=1 alpha=1.00
-                                    _ASDisplayView frame=(181.0, 679.0, 12.0, 12.0) hidden=0 alpha=1.00
-                                      _ASDisplayView frame=(181.0, 679.0, 12.0, 12.0) hidden=0 alpha=1.00 id=grid-cell-more-elipse-button label=更多選項 traits=0x1
-                                        _ASDisplayView frame=(181.0, 679.0, 12.0, 12.0) hidden=0 alpha=1.00
-                            _ASCollectionViewCell frame=(203.0, 268.0, 195.0, 435.3) hidden=0 alpha=1.00
-                              UIView frame=(203.0, 268.0, 195.0, 435.3) hidden=0 alpha=1.00
-                                _ASDisplayView frame=(203.0, 268.0, 195.0, 435.3) hidden=0 alpha=1.00 id=pin-wrapper-cell-node label= traits=0x0
-                                  _ASDisplayView frame=(203.0, 268.0, 195.0, 435.3) hidden=0 alpha=1.00 id=pin-grid-view label=Pin 來自 Akira_Kuroumi, 標題：Metallic Cobalt Blue and Emerald Green Grainy Phone Wallpaper | Glowing Satin Wave Background traits=0x0
-                                    _ASDisplayView frame=(203.0, 268.0, 195.0, 408.0) hidden=0 alpha=1.00
-                                      _ASDisplayView frame=(203.0, 268.0, 195.0, 408.0) hidden=0 alpha=1.00
-                                    _ASDisplayView frame=(203.0, 636.0, 195.0, 40.0) hidden=0 alpha=1.00
-                                      _ASDisplayView frame=(366.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00 id=one-tap-save-button label= traits=0x1
-                                        _ASDisplayView frame=(366.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
-                                        _ASDisplayView frame=(366.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
-                                        _TtC14GestaltTextureP33_BA799C915395233A1EAFA768C97ED8A628LifecycleObservingEffectView frame=(366.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
-                                        _UIVisualEffectBackdropView frame=(366.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
-                                        UIView frame=(366.0, 644.0, 24.0, 24.0) hidden=0 alpha=1.00
-                                        UIView frame=(366.0, 644.0, 24.0, 24.0) hidden=1 alpha=1.00
-                                    _ASDisplayView frame=(209.0, 682.0, 165.0, 13.3) hidden=0 alpha=1.00
-                                      _ASDisplayView frame=(209.0, 682.0, 165.0, 13.3) hidden=0 alpha=1.00 id= label=Metallic Cobalt Blue and Emerald Green Grainy Phone Wallpaper | Glowing Satin Wave Background traits=0x40
-                                    _ASDisplayView frame=(380.0, 683.0, 12.0, 12.0) hidden=0 alpha=1.00
-                                      _ASDisplayView frame=(380.0, 683.0, 12.0, 12.0) hidden=0 alpha=1.00 id=grid-cell-more-elipse-button label=更多選項 traits=0x1
-                                        _ASDisplayView frame=(380.0, 683.0, 12.0, 12.0) hidden=0 alpha=1.00
-                            _ASCollectionViewCell frame=(4.0, 698.0, 195.0, 436.3) hidden=0 alpha=1.00
-                              UIView frame=(4.0, 698.0, 195.0, 436.3) hidden=0 alpha=1.00
-                                _ASDisplayView frame=(4.0, 698.0, 195.0, 436.3) hidden=0 alpha=1.00 id=pin-wrapper-cell-node label= traits=0x0
-                                  _ASDisplayView frame=(4.0, 698.0, 195.0, 436.3) hidden=0 alpha=1.00 id=pin-grid-view label=Pin 來自 wallpaperize.cc, 標題：iPhone 17 Concept Wallpapers (Pro Max, Ultra, Air Ideas - Geometric) traits=0x0
-                                    _ASDisplayView frame=(4.0, 698.0, 195.0, 409.0) hidden=0 alpha=1.00
-                                      _ASDisplayView frame=(4.0, 698.0, 195.0, 409.0) hidden=0 alpha=1.00
-                            _ASCollectionViewCell frame=(203.0, 707.3, 195.0, 372.3) hidden=0 alpha=1.00
-                              UIView frame=(203.0, 707.3, 195.0, 372.3) hidden=0 alpha=1.00
-                                _ASDisplayView frame=(203.0, 707.3, 195.0, 372.3) hidden=0 alpha=1.00 id=pin-wrapper-cell-node label= traits=0x0
-                                  _ASDisplayView frame=(203.0, 707.3, 195.0, 372.3) hidden=0 alpha=1.00 id=pin-grid-view label=Pin 來自 SagXsag, 標題：Liquid clouds traits=0x0
-                                    _ASDisplayView frame=(203.0, 707.3, 195.0, 345.0) hidden=0 alpha=1.00
-                                      _ASDisplayView frame=(203.0, 707.3, 195.0, 345.0) hidden=0 alpha=1.00 id=story-pin-page-render label= traits=0x0
-                                        _ASDisplayView frame=(203.0, 707.3, 0.0, 0.0) hidden=0 alpha=1.00
-                                        _ASDisplayView frame=(203.0, 707.3, 195.0, 345.0) hidden=0 alpha=1.00
-                            _UITouchPassthroughView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
-                      UIView frame=(402.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
+                _ASDisplayView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00 id=profile-view label= traits=0x0
+                  ASScrollView frame=(0.0, 62.0, 402.0, 812.0) hidden=0 alpha=1.00 id=multiple-tab-scroll-view label= traits=0x0
+                    _UIPageViewControllerContentView frame=(0.0, 250.0, 402.0, 812.0) hidden=0 alpha=1.00
+                      _UIQueuingScrollView frame=(0.0, 250.0, 402.0, 812.0) hidden=0 alpha=1.00
+                        UIView frame=(-402.0, 250.0, 402.0, 812.0) hidden=0 alpha=1.00
+                        UIView frame=(0.0, 250.0, 402.0, 812.0) hidden=0 alpha=1.00
+                          _ASDisplayView frame=(0.0, 250.0, 402.0, 812.0) hidden=0 alpha=1.00
+                            ASCollectionView frame=(0.0, 250.0, 402.0, 812.0) hidden=0 alpha=1.00 id=profile-board-tab-collection-view label= traits=0x0
+                              _ASCollectionReusableView frame=(0.0, 306.0, 402.0, 2097.3) hidden=0 alpha=1.00
+                                _ASDisplayView frame=(0.0, 306.0, 402.0, 2097.3) hidden=0 alpha=1.00
+                                  _ASDisplayView frame=(0.0, 306.0, 402.0, 2097.3) hidden=0 alpha=1.00
+                              _ASCollectionViewCell frame=(4.0, 306.0, 394.0, 419.3) hidden=1 alpha=1.00
+                                UIView frame=(4.0, 306.0, 394.0, 419.3) hidden=0 alpha=1.00
+                                  _ASDisplayView frame=(4.0, 306.0, 394.0, 419.3) hidden=0 alpha=1.00
+                                    _ASDisplayView frame=(4.0, 314.0, 394.0, 411.3) hidden=0 alpha=1.00
+                                      _ASDisplayView frame=(22.0, 610.0, 357.7, 63.3) hidden=0 alpha=1.00
+                                        _ASDisplayView frame=(22.0, 610.0, 357.7, 21.7) hidden=0 alpha=1.00 id=title-label label=整理你的點子 traits=0x10000
+                                        _ASDisplayView frame=(22.0, 639.7, 357.7, 33.7) hidden=0 alpha=1.00 id=subtitle-label label=Pin 是靈感的火花，圖版就像 Pin 的家。建立圖版，將 Pin 用你的風格整理呈現。 traits=0x40
+                                      _ASDisplayView frame=(165.0, 689.3, 72.0, 36.0) hidden=0 alpha=1.00 id= label=建立圖版 traits=0x1
+                              _ASCollectionViewCell frame=(4.0, 496.7, 195.0, 166.7) hidden=0 alpha=1.00
+                                UIView frame=(4.0, 496.7, 195.0, 166.7) hidden=0 alpha=1.00
+                                  _ASDisplayView frame=(4.0, 496.7, 195.0, 166.7) hidden=0 alpha=1.00
+                                    _ASDisplayView frame=(4.0, 496.7, 195.0, 166.7) hidden=0 alpha=1.00 id=board-view label=女生壁纸，  圖版。5 Pin，。 traits=0x0
+                              _ASCollectionViewCell frame=(203.0, 496.7, 195.0, 166.7) hidden=0 alpha=1.00
+                                UIView frame=(203.0, 496.7, 195.0, 166.7) hidden=0 alpha=1.00
+                                  _ASDisplayView frame=(203.0, 496.7, 195.0, 166.7) hidden=0 alpha=1.00
+                                    _ASDisplayView frame=(203.0, 496.7, 195.0, 166.7) hidden=0 alpha=1.00 id=board-view label=猫猫头，  圖版。6 Pin，。 traits=0x0
+                              _ASCollectionViewCell frame=(4.0, 687.3, 195.0, 166.7) hidden=0 alpha=1.00
+                                UIView frame=(4.0, 687.3, 195.0, 166.7) hidden=0 alpha=1.00
+                                  _ASDisplayView frame=(4.0, 687.3, 195.0, 166.7) hidden=0 alpha=1.00
+                                    _ASDisplayView frame=(4.0, 687.3, 195.0, 166.7) hidden=0 alpha=1.00 id=board-view label=Spongebob，  圖版。6 Pin，。 traits=0x0
+                              _ASCollectionViewCell frame=(203.0, 687.3, 195.0, 166.7) hidden=0 alpha=1.00
+                                UIView frame=(203.0, 687.3, 195.0, 166.7) hidden=0 alpha=1.00
+                                  _ASDisplayView frame=(203.0, 687.3, 195.0, 166.7) hidden=0 alpha=1.00
+                                    _ASDisplayView frame=(203.0, 687.3, 195.0, 166.7) hidden=0 alpha=1.00 id=board-view label=Asian，  圖版。1 Pin，。 traits=0x0
+                        UIView frame=(402.0, 250.0, 402.0, 812.0) hidden=0 alpha=1.00
+                    _UIScrollViewScrollIndicator frame=(65.0, 782.0, 272.0, 3.0) hidden=0 alpha=0.00
+                      UIView frame=(65.0, 782.0, 272.0, 3.0) hidden=0 alpha=1.00
             _UIFloatingBarContainerView frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
               _TtGC5UIKitP10$1969f286422FloatingBarHostingViewVS_20FloatingBarContainer_ frame=(0.0, 0.0, 402.0, 874.0) hidden=0 alpha=1.00
           _ASDisplayView frame=(0.0, 788.0, 402.0, 86.0) hidden=1 alpha=1.00
             _ASDisplayView frame=(0.0, 786.0, 402.0, 88.0) hidden=0 alpha=1.00
-            _ASDisplayView frame=(115.0, 788.0, 52.0, 52.0) hidden=0 alpha=1.00 id=tab-bar-button-home label=首頁 traits=0x9
+            _ASDisplayView frame=(115.0, 788.0, 52.0, 52.0) hidden=0 alpha=1.00 id=tab-bar-button-home label=首頁 traits=0x1
             _ASDisplayView frame=(175.0, 788.0, 52.0, 52.0) hidden=0 alpha=1.00 id=tab-bar-button-search label=搜尋 traits=0x1
-            _ASDisplayView frame=(235.0, 788.0, 52.0, 52.0) hidden=0 alpha=1.00 id=tab-bar-button-profile label=已儲存 traits=0x1
+            _ASDisplayView frame=(235.0, 788.0, 52.0, 52.0) hidden=0 alpha=1.00 id=tab-bar-button-profile label=已儲存 traits=0x9
   UITabBar frame=(12.0, 786.0, 378.0, 78.0) hidden=0 alpha=1.00
     UIKit._UITabBarItemPlatterView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00
       _TtCC5UIKit32_UITabBarVisualProvider_FloatingP33_3C6E5A7AE2316B749C88F887559DAAB619SelectedContentView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00
         _UITabButton frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          UIImageView frame=(94.3, 797.0, 41.3, 34.7) hidden=0 alpha=1.00
+          UIImageView frame=(102.0, 794.7, 26.0, 26.0) hidden=0 alpha=1.00
           _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(115.0, 835.7, 0.0, 0.0) hidden=0 alpha=1.00
+            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(105.0, 822.7, 20.0, 12.0) hidden=0 alpha=1.00
         _UITabButton frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          UIImageView frame=(184.0, 798.3, 34.3, 32.3) hidden=0 alpha=1.00
+          UIImageView frame=(188.0, 794.7, 26.0, 26.0) hidden=0 alpha=1.00
           _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(201.0, 835.7, 0.0, 0.0) hidden=0 alpha=1.00
+            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(191.0, 822.7, 20.0, 12.0) hidden=0 alpha=1.00
         _UITabButton frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          UIImageView frame=(272.3, 796.7, 29.3, 35.3) hidden=0 alpha=1.00
+          UIImageView frame=(274.0, 794.7, 26.0, 26.0) hidden=0 alpha=1.00
           _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(287.0, 835.7, 0.0, 0.0) hidden=0 alpha=1.00
-      _UILiquidLensView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-        UIView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          _UITabSelectionView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB2714ClearGlassView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-            UIView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-              _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB277SDFView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-                _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB2714SDFElementView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-              _UIPortalView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-            UIView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(272.0, 822.7, 30.0, 12.0) hidden=0 alpha=1.00
+      _UILiquidLensView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+        UIView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+          _UITabSelectionView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+          _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB2714ClearGlassView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+            UIView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+              _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB277SDFView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+                _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB2714SDFElementView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+              _UIPortalView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
+            UIView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
       _TtCC5UIKit20_UITabBarPlatterViewP33_022AA364308030F4627162921FD6D31A11ContentView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00
         _UITabButton frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          UIImageView frame=(94.3, 797.0, 41.3, 34.7) hidden=0 alpha=1.00
+          UIImageView frame=(102.0, 794.7, 26.0, 26.0) hidden=0 alpha=1.00
           _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(68.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(115.0, 835.7, 0.0, 0.0) hidden=0 alpha=1.00
+            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(105.0, 822.7, 20.0, 12.0) hidden=0 alpha=1.00
         _UITabButton frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          UIImageView frame=(184.0, 798.3, 34.3, 32.3) hidden=0 alpha=1.00
+          UIImageView frame=(188.0, 794.7, 26.0, 26.0) hidden=0 alpha=1.00
           _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(154.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(201.0, 835.7, 0.0, 0.0) hidden=0 alpha=1.00
+            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(191.0, 822.7, 20.0, 12.0) hidden=0 alpha=1.00
         _UITabButton frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-          UIImageView frame=(272.3, 796.7, 29.3, 35.3) hidden=0 alpha=1.00
+          UIImageView frame=(274.0, 794.7, 26.0, 26.0) hidden=0 alpha=1.00
           _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D16TitleWrapperView frame=(240.0, 790.0, 94.0, 49.0) hidden=0 alpha=1.00
-            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(287.0, 835.7, 0.0, 0.0) hidden=0 alpha=1.00
+            _TtCC5UIKit12_UITabButtonP33_4EA307C86E0356016F55ED2F1518661D5Label frame=(272.0, 822.7, 30.0, 12.0) hidden=0 alpha=1.00
       _TtCE5UIKitCSo17_UILiquidLensViewP33_4C400BD973F5E4E0B779D1A21A7AEB2711DestOutView frame=(64.0, 786.0, 94.0, 49.0) hidden=0 alpha=1.00
       _TtCC5UIKit20_UITabBarPlatterViewP33_022AA364308030F4627162921FD6D31A18BadgeContainerView frame=(64.0, 786.0, 274.0, 57.0) hidden=0 alpha=1.00
 
 LOG
 loaded (step 1)
+tab buttons not all found (0/3); hiding nothing
 original container _ASDisplayView frame={{0, 788}, {402, 86}}
+captured icon tab-bar-button-home-selected size={26, 26}
+captured icon tab-bar-button-search-unselected size={26, 26}
+captured icon tab-bar-button-profile-unselected size={26, 26}
 installed native bar (step 1)
-toggled OFF (original bar restored)
-toggled ON
-toggled OFF (original bar restored)
-toggled ON
+visibility enabled=1 hostHidden=0 presented=0 barHidden=0 containerHidden=1
+tap tab-bar-button-home index=0 reselected=1 host=PINMainViewController selectedIndexBefore=0 selectedTabBefore=0
+tap skipped: host already on this index
+tap tab-bar-button-search index=1 reselected=0 host=PINMainViewController selectedIndexBefore=0 selectedTabBefore=0
+after tap index=1 selectedIndex=1 selectedTab=1
+captured icon tab-bar-button-home-unselected size={26, 26}
+captured icon tab-bar-button-search-selected size={26, 26}
+tap tab-bar-button-profile index=2 reselected=0 host=PINMainViewController selectedIndexBefore=1 selectedTabBefore=1
+after tap index=2 selectedIndex=2 selectedTab=7
+captured icon tab-bar-button-profile-selected size={26, 26}
