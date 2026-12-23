@@ -3,7 +3,7 @@
 #
 #   ./build.sh          build both PGBTabBar.dylib and PGBProbe.dylib
 #   ./build.sh tabbar   build only PGBTabBar.dylib (the tweak)
-#   ./build.sh probe    build only PGBProbe.dylib (hierarchy probe)
+#   ./build.sh probe    build only PGBProbe.dylib (tools/PGBProbe.m)
 set -eu
 
 ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -32,13 +32,13 @@ build_dylib() {
 case "${1:-all}" in
     all)
         build_dylib PGBTabBar PGBTabBar.m
-        build_dylib PGBProbe PGBProbe.m
+        build_dylib PGBProbe tools/PGBProbe.m
         ;;
     tabbar)
         build_dylib PGBTabBar PGBTabBar.m
         ;;
     probe)
-        build_dylib PGBProbe PGBProbe.m
+        build_dylib PGBProbe tools/PGBProbe.m
         ;;
     *)
         echo "usage: $0 [all|tabbar|probe]" >&2

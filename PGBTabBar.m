@@ -1,4 +1,4 @@
-// PGBTabBar — Pinterest liquid-glass bottom bar replacement (step 1).
+// PGBTabBar — Pinterest liquid-glass bottom bar replacement. Version 1.0.0.
 //
 // Route: replace Pinterest's custom bottom bar with a native UITabBar so the
 // system provides the Liquid Glass surface, lens and drag selection. This
@@ -34,6 +34,7 @@ static const void *PGBToggleTargetKey = &PGBToggleTargetKey;
 static const void *PGBSyncScheduledKey = &PGBSyncScheduledKey;
 static const void *PGBProfileLongPressKey = &PGBProfileLongPressKey;
 static const NSInteger PGBBarTag = 0x504742; // "PGB"
+static NSString *const PGBVersion = @"1.0.0";
 static NSString *const PGBEnabledDefaultsKey = @"PGBEnabled";
 static NSString *const PGBBarStyleDefaultsKey = @"PGBBarStyle"; // 0 standard, 1 floating (legacy)
 
@@ -866,7 +867,7 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
     objc_setAssociatedObject(window, PGBDelegateKey, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(window, PGBBarKey, bar, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [window addSubview:bar];
-    PGBWriteLog(@"installed native bar (step 1)");
+    PGBWriteLog([NSString stringWithFormat:@"installed native bar v%@", PGBVersion]);
     return bar;
 }
 
@@ -1148,7 +1149,7 @@ static void PGBAppendBottomViews(UIView *view, UIWindow *window, NSUInteger dept
 
 static NSString *PGBBuildReport(UIWindow *window) {
     PGBSyncWindow(window, YES);
-    NSMutableString *report = [NSMutableString stringWithString:@"Pinterest Glass Bar report\n"];
+    NSMutableString *report = [NSMutableString stringWithString:[NSString stringWithFormat:@"Pinterest Glass Bar report v%@\n", PGBVersion]];
     [report appendFormat:@"iOS %@ enabled=%d window=%@ bounds=%@ safeBottom=%.1f root=%@\n",
      UIDevice.currentDevice.systemVersion, PGBIsEnabled(),
      NSStringFromClass(window.class), NSStringFromCGRect(window.bounds),
@@ -1330,7 +1331,7 @@ static void PGBShowReport(UIWindow *window) {
             UIWindow *window = UIApplication.sharedApplication.keyWindow;
             if (window) PGBSyncWindow(window, NO);
         }];
-        PGBWriteLog(@"loaded (step 1)");
+        PGBWriteLog([NSString stringWithFormat:@"loaded v%@", PGBVersion]);
     });
 }
 
