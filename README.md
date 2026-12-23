@@ -42,10 +42,12 @@ From `scan.txt` (402×874, safe-area bottom 34):
 
 ## Build
 
-Standalone dylib (what device testing uses):
+Standalone dylibs (what device testing uses), one script for both:
 
 ```sh
-./build_tabbar.sh   # produces PGBTabBar.dylib
+./build.sh          # PGBTabBar.dylib + PGBProbe.dylib
+./build.sh tabbar   # only the tweak
+./build.sh probe    # only the hierarchy probe
 ```
 
 Or Theos package (`Makefile` builds the same `PGBTabBar.m`):
@@ -54,8 +56,8 @@ Or Theos package (`Makefile` builds the same `PGBTabBar.m`):
 make package
 ```
 
-`PGBProbe.m` / `build_probe.sh` remain as the separate hierarchy probe;
-`Diagnostic.xm` is the older Theos probe and is no longer built by default.
+`PGBProbe.m` remains as the separate hierarchy probe; `Diagnostic.xm` is
+the older Theos probe and is no longer built by default.
 
 ## Device test checklist for step 1
 
