@@ -385,7 +385,30 @@ static BOOL PGBActivateOriginalTabButton(UIWindow *window, NSString *identifier)
     for (UIView *view in hiddenChain) view.hidden = NO;
 
     BOOL activated = NO;
-    if ([button isKindOfClass:UIControl.class]) {
+    // Direct mapping: the button is an AsyncDisplayKit node view; its tap
+    // handling lives on the node (ASControlNode target-action), not the
+    // view. Fire the node's TouchUpInside (1<<4) actions — that is
+    // exactly what a real tap on Pinterest's button does.
+    id node = nil;
+    @try { node = [button valueForKey:@"asyncdisplaykit_node"]; } @catch (__unused id e) {}
+    if (!node) { @try { node = [button valueForKey:@"node"]; } @catch (__unused id e) {} }
+    SEL sendActions = sel_registerName("sendActionsForControlEvents:withEvent:");
+    if (node && [node respondsToSelector:sendActions]) {
+        NSMutableArray<NSString *> *targetDescriptions = [NSMutableArray array];
+        SEL allTargets = sel_registerName("allTargets");
+        if ([node respondsToSelector:allTargets]) {
+            NSSet *targets = ((id (*)(id, SEL))objc_msgSend)(node, allTargets);
+            for (id target in targets) {
+                [targetDescriptions addObject:NSStringFromClass([target class])];
+            }
+        }
+        PGBWriteLog([NSString stringWithFormat:
+            @"activating original %@ node %@ targets=%@",
+            identifier, NSStringFromClass([node class]),
+            [targetDescriptions componentsJoinedByString:@", "]]);
+        ((void (*)(id, SEL, NSUInteger, id))objc_msgSend)(node, sendActions, (NSUInteger)(1 << 4), nil);
+        activated = YES;
+    } else if ([button isKindOfClass:UIControl.class]) {
         [(UIControl *)button sendActionsForControlEvents:UIControlEventTouchUpInside];
         activated = YES;
         PGBWriteLog([NSString stringWithFormat:
@@ -410,6 +433,10 @@ static void PGBHandleHomeReselection(UIWindow *window, id controller) {
     if (now - lastHandled < 0.7) return; // drag selection re-fires
     lastHandled = now;
 
+    // First choice: fire Pinterest's original home button node directly.
+    if (window && PGBActivateOriginalTabButton(window, @"tab-bar-button-home")) {
+        return;
+    }
     UIScrollView *mainScrollView = window ? PGBMainScrollView(window) : nil;
     // pu_handleSecondTabTap is UIKit/PhotosUICore's reselection handler
     // (paired with pu_scrollToInitialPositionAnimated:). It needs the view
@@ -430,10 +457,6 @@ static void PGBHandleHomeReselection(UIWindow *window, id controller) {
             NSStringFromClass([target class]), handled]);
         if (handled) return;
     }
-    if (window && PGBActivateOriginalTabButton(window, @"tab-bar-button-home")) {
-        return;
-    }
-
     UIScrollView *scrollView = window ? PGBMainScrollView(window) : nil;
     if (scrollView) {
         CGFloat top = -MAX(scrollView.adjustedContentInset.top,
