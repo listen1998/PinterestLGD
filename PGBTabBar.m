@@ -1781,6 +1781,17 @@ static void PGBShowReport(UIWindow *window) {
     });
 }
 
+static UIWindow *PGBKeyWindow(void) {
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if ([scene isKindOfClass:UIWindowScene.class]) {
+            for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+                if (window.isKeyWindow) return window;
+            }
+        }
+    }
+    return nil;
+}
+
 #pragma mark - Bootstrap
 
 @interface PGBBootstrap : NSObject
@@ -1805,7 +1816,7 @@ static void PGBShowReport(UIWindow *window) {
                         object:nil
                          queue:NSOperationQueue.mainQueue
                     usingBlock:^(__unused NSNotification *note) {
-                        UIWindow *window = UIApplication.sharedApplication.keyWindow;
+                        UIWindow *window = PGBKeyWindow();
                         if (window) PGBSyncWindow(window, YES);
                     }];
         // Layout alone does not always fire after returning from a detail
@@ -1814,7 +1825,7 @@ static void PGBShowReport(UIWindow *window) {
         // the cached container subtree and throttles itself.
         [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES
                                           block:^(__unused NSTimer *timer) {
-            UIWindow *window = UIApplication.sharedApplication.keyWindow;
+            UIWindow *window = PGBKeyWindow();
             if (window) PGBSyncWindow(window, NO);
         }];
         PGBWriteLog([NSString stringWithFormat:@"loaded v%@", PGBVersion]);
