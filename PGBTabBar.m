@@ -548,6 +548,8 @@ static UIView *PGBFindViewByIdentifier(UIView *view, NSString *identifier) {
     return nil;
 }
 
+static BOOL PGBActivateTopRightButtonBySlot(UIWindow *window, NSUInteger slot);
+
 static BOOL PGBActivateTopRightButton(UIWindow *window, NSString *extraIdentifier) {
     NSString *originalIdentifier =
         [extraIdentifier isEqualToString:@"extra-message"]
