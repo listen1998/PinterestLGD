@@ -4,7 +4,7 @@ ARCHS := arm64 arm64e
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME := PinterestGlassBar
-PinterestGlassBar_FILES := Diagnostic.xm
+PinterestGlassBar_FILES := PGBTabBar.m
 PinterestGlassBar_PLIST := PinterestGlassBar.plist
 PinterestGlassBar_CFLAGS := -fobjc-arc
 PinterestGlassBar_FRAMEWORKS := UIKit QuartzCore

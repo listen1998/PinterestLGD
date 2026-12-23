@@ -1,21 +1,77 @@
 # Pinterest Glass Bar
 
-A Theos tweak project for identifying Pinterest's bottom navigation view and then applying a floating, translucent glass surface.
+Replace Pinterest's custom bottom navigation with a native `UITabBar`, so
+iOS 26+ provides the Liquid Glass surface, lens and drag selection.
+
+## What the device scan showed
+
+From `scan.txt` (402×874, safe-area bottom 34):
+
+- Original bar: full-width `_ASDisplayView` container `(0,788,402,86)` with
+  a background layer `(0,786,402,88)` and three centred 52×52 buttons —
+  首頁 `tab-bar-button-home` (x=115, selected), 搜尋
+  `tab-bar-button-search` (x=175), 已儲存 `tab-bar-button-profile` (x=235).
+- Root is `CBLRootViewController` (`mainViewTabBarController`);
+  `PINMainViewController` / `PINTabBarController` expose
+  `setSelectedIndex:`, `selectedTab` / `setSelectedTab:`,
+  `tabbarLongPressed:`, avatar and badge handling, and
+  `isPINTabBarHidden`.
+- A native bar already renders the system liquid lens (platter
+  `(64,786,274,57)`), but the original container stayed visible because the
+  old container search never rechecked an ancestor after finding the three
+  buttons.
+
+## Step 1 (current)
+
+`PGBTabBar.m` is the whole tweak:
+
+- Finds the original bar as the common superview of the three
+  accessibility-identified buttons and hides only that container. If the
+  buttons or container cannot be identified, it hides nothing.
+- Installs a native icon-only `UITabBar` (SF Symbols, no frozen button
+  screenshots, no manual appearance override — overriding the appearance
+  masks the system glass).
+- Forwards taps to the host's `setSelectedIndex:` and logs host state
+  before/after each tap to `Documents/PGBTabBar.log`, so the
+  index ↔ home/search/profile mapping is verified on device rather than
+  assumed.
+- Follows the host's `isPINTabBarHidden` and presented view controllers.
+- **Recovery switch:** three-finger long-press anywhere toggles the tweak.
+  Off fully restores the original bar; the choice persists across launches.
 
 ## Build
 
-Install [Theos](https://theos.dev/) and an iOS SDK, then run:
+Standalone dylib (what device testing uses):
+
+```sh
+./build_tabbar.sh   # produces PGBTabBar.dylib
+```
+
+Or Theos package (`Makefile` builds the same `PGBTabBar.m`):
 
 ```sh
 make package
 ```
 
-The package targets the Pinterest app bundle identifier `com.pinterest`. It currently builds a diagnostic probe that prints the bottom portion of the live view hierarchy to the device log two seconds after a window lays out. Use those class names and frames to identify the actual navigation bar before enabling the visual hook in `Tweak.xm`.
+`PGBProbe.m` / `build_probe.sh` remain as the separate hierarchy probe;
+`Diagnostic.xm` is the older Theos probe and is no longer built by default.
 
-## Project files
+## Device test checklist for step 1
 
-- `Diagnostic.xm` — temporary runtime view hierarchy probe
-- `Tweak.xm` — initial tab bar styling hook
-- `PinterestGlassBar.plist` — limits injection to Pinterest
-- `control` — Debian package metadata
-- `Makefile` — Theos build configuration
+1. Only one bottom bar is visible (glass capsule, no original strip behind).
+2. Tap 首頁 / 搜尋 / 已儲存 — each switches to the matching page.
+3. Drag across the capsule — lens follows and selects on release.
+4. Three-finger long-press — original bar returns; again — glass bar back.
+5. Open a Pin detail / present a sheet — bar hides; go back — bar returns.
+6. Light and dark mode both look right.
+7. Send back `Documents/PGBTabBar.log` (especially the tap lines) plus a
+   screenshot of anything wrong, noting the page and mode.
+
+## Roadmap
+
+1. Skeleton: hide original, native glass bar, tap forwarding, toggle. ← now
+2. Click semantics: reselection (pop-to-root/refresh), selected-state sync.
+3. Visibility following: detail/search/keyboard/modal edge cases.
+4. Icons: original artwork, profile avatar, badges.
+5. Original long-press forwarding (`tabbarLongPressed:`).
+6. Polish: rotation, VoiceOver, scroll minimisation.
