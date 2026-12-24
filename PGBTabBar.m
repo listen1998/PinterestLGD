@@ -110,7 +110,7 @@ static NSString *const PGBHideTopRightDefaultsKey = @"PGBHideTopRight";
 // (home top-right buttons) can be reordered and hidden, hidden by default.
 static NSArray<NSString *> *PGBAllTabIdentifiers(void) {
     return @[@"tab-bar-button-home", @"tab-bar-button-search",
-             @"extra-message", @"extra-create", @"tab-bar-button-profile"];
+             @"extra-create", @"extra-message", @"tab-bar-button-profile"];
 }
 
 static NSArray<NSString *> *PGBTabOrder(void) {
@@ -590,8 +590,18 @@ static BOOL PGBActivateTopRightButton(UIWindow *window, NSString *extraIdentifie
         original.hidden = wasHidden;
         return activated;
     }
-    NSUInteger slot = [extraIdentifier isEqualToString:@"extra-message"] ? 1 : 0;
-    return PGBActivateTopRightButtonBySlot(window, slot);
+    // Not on home: switch to home tab first, then activate the original
+    // home top-right button once it exists. Never activate current page's.
+    id controller = PGBFindTabController(window.rootViewController, [NSMutableSet set]);
+    SEL setIndex = sel_registerName("setSelectedIndex:");
+    if (controller && [controller respondsToSelector:setIndex]) {
+        ((void (*)(id, SEL, NSUInteger))objc_msgSend)(controller, setIndex, 0);
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        PGBActivateTopRightButton(window, extraIdentifier);
+    });
+    return YES;
 }
 
 static BOOL PGBActivateTopRightButtonBySlot(UIWindow *window, NSUInteger slot) {
@@ -1533,10 +1543,12 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     BOOL hostHiddenFound = NO;
     BOOL hostHidden = PGBCallBool(controller, @"isPINTabBarHidden", &hostHiddenFound);
     BOOL presented = window.rootViewController.presentedViewController != nil;
-    container.hidden = enabled;
+    // Mirror host visibility: host toggles container.hidden for detail /
+    // album pages; we only force alpha/interaction, never hidden, so the
+    // host's own logic stays readable.
     container.alpha = enabled ? 0.0 : 1.0;
     container.userInteractionEnabled = !enabled;
-    bar.hidden = !enabled || presented; // isPINTabBarHidden reflects our own hiding
+    bar.hidden = !enabled || presented || container.hidden;
     bar.frame = PGBBarFrame(window);
     NSString *visibilityState = [NSString stringWithFormat:
         @"enabled=%d hostHidden=%@ presented=%d barHidden=%d",
