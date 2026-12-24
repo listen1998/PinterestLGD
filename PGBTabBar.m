@@ -1401,17 +1401,32 @@ static BOOL PGBLoggedMissingButtons = NO;
 static NSString *PGBLastVisibilityState = nil;
 
 
-// Topmost visible controller + whether a detail page is pushed/presented.
-static BOOL PGBDetailPageVisible(UIViewController *vc, NSMutableSet *visited) {
-    if (!vc || [visited containsObject:vc]) return NO;
-    [visited addObject:vc];
-    if (vc.presentedViewController) return YES;
-    BOOL found = NO;
-    if (PGBCallBool(vc, @"tabBarShouldStayHidden", &found) && found) return YES;
-    if ([vc isKindOfClass:UINavigationController.class] &&
-        ((UINavigationController *)vc).viewControllers.count > 1) return YES;
-    for (UIViewController *child in vc.childViewControllers) {
-        if (PGBDetailPageVisible(child, visited)) return YES;
+// Detail page only in the currently selected tab / visible chain.
+static BOOL PGBDetailPageVisible(UIWindow *window, id controller) {
+    UIViewController *root = window.rootViewController;
+    if (root.presentedViewController) return YES;
+    BOOL idxFound = NO;
+    NSUInteger idx = PGBHostSelectedIndex(controller, &idxFound);
+    // Collect navigation controllers in the visible hierarchy.
+    NSMutableArray<UIViewController *> *stack = [NSMutableArray arrayWithObject:root];
+    NSMutableSet *visited = [NSMutableSet set];
+    NSMutableArray<UINavigationController *> *navs = [NSMutableArray array];
+    while (stack.count) {
+        UIViewController *vc = stack.lastObject;
+        [stack removeLastObject];
+        if (!vc || [visited containsObject:vc]) continue;
+        [visited addObject:vc];
+        if ([vc isKindOfClass:UINavigationController.class]) [navs addObject:(UINavigationController *)vc];
+        [stack addObjectsFromArray:vc.childViewControllers];
+    }
+    // Only the selected tab's nav (by order) counts; other tabs keep stacks.
+    UINavigationController *selectedNav = nil;
+    if (idxFound && idx < navs.count) selectedNav = navs[idx];
+    if (selectedNav && selectedNav.viewControllers.count > 1) {
+        UIViewController *top = selectedNav.topViewController;
+        BOOL found = NO;
+        BOOL stayHidden = PGBCallBool(top, @"tabBarShouldStayHidden", &found);
+        if (!found || stayHidden) return YES;
     }
     return NO;
 }
@@ -1547,7 +1562,7 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     BOOL enabled = PGBIsEnabled();
     BOOL hostHiddenFound = NO;
     BOOL hostHidden = PGBCallBool(controller, @"isPINTabBarHidden", &hostHiddenFound);
-    BOOL presented = PGBDetailPageVisible(window.rootViewController, [NSMutableSet set]);
+    BOOL presented = PGBDetailPageVisible(window, controller);
     container.hidden = enabled;
     container.alpha = enabled ? 0.0 : 1.0;
     container.userInteractionEnabled = !enabled;
