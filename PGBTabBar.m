@@ -735,63 +735,18 @@ static void PGBPresentSettings(UIWindow *window);
 
 - (CGRect)profileItemFrameInWindow {
     UITabBar *bar = objc_getAssociatedObject(self.window, PGBBarKey);
-    if (!bar || bar.hidden || !self.window) return CGRectNull;
-    NSMutableArray<UIView *> *tabButtons = [NSMutableArray array];
-    NSMutableArray<UIView *> *stack = [bar.subviews mutableCopy];
-    while (stack.count) {
-        UIView *view = stack.lastObject;
-        [stack removeLastObject];
-        if ([NSStringFromClass(view.class) containsString:@"TabButton"]) {
-            [tabButtons addObject:view];
+    if (!bar || bar.hidden || !self.window || bar.items.count == 0) return CGRectNull;
+    NSUInteger profileIndex = NSNotFound;
+    for (NSUInteger i = 0; i < bar.items.count; i++) {
+        if ([bar.items[i].accessibilityIdentifier isEqualToString:@"tab-bar-button-profile"]) {
+            profileIndex = i; break;
         }
-        [stack addObjectsFromArray:view.subviews];
     }
-    if (tabButtons.count >= 1) {
-        [tabButtons sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
-            CGFloat ax = [a convertRect:a.bounds toView:self.window].origin.x;
-            CGFloat bx = [b convertRect:b.bounds toView:self.window].origin.x;
-            return ax < bx ? NSOrderedAscending : NSOrderedDescending;
-        }];
-        // The bar's hierarchy contains two sets of tab buttons; dedupe by
-        // x so index 2 is really Profile, not a duplicate Search button.
-        NSMutableArray<UIView *> *unique = [NSMutableArray array];
-        for (UIView *button in tabButtons) {
-            CGFloat x = [button convertRect:button.bounds toView:self.window].origin.x;
-            BOOL duplicate = NO;
-            for (UIView *kept in unique) {
-                CGFloat keptX = [kept convertRect:kept.bounds toView:self.window].origin.x;
-                if (fabs(keptX - x) < 1) { duplicate = YES; break; }
-            }
-            if (!duplicate) [unique addObject:button];
-        }
-        // Profile may be reordered: locate it by label, then by its
-        // position in the bar's items.
-        UIView *profile = nil;
-        NSString *profileTitle = PGBLocalizedTitles()[2];
-        for (UIView *button in unique) {
-            if ([button.accessibilityLabel isEqualToString:profileTitle]) {
-                profile = button;
-                break;
-            }
-        }
-        if (!profile) {
-            NSUInteger profileIndex = NSNotFound;
-            for (NSUInteger i = 0; i < bar.items.count; i++) {
-                if ([bar.items[i].accessibilityIdentifier
-                        isEqualToString:@"tab-bar-button-profile"]) {
-                    profileIndex = i;
-                    break;
-                }
-            }
-            profile = (profileIndex != NSNotFound && profileIndex < unique.count)
-                ? unique[profileIndex] : unique.lastObject;
-        }
-        return CGRectInset([profile convertRect:profile.bounds toView:self.window], -8, -8);
-    }
-    CGRect frame = bar.frame;
-    frame.origin.x += frame.size.width * 2.0 / 3.0;
-    frame.size.width /= 3.0;
-    return frame;
+    if (profileIndex == NSNotFound) return CGRectNull;
+    CGRect frame = [bar convertRect:bar.bounds toView:self.window];
+    CGFloat itemWidth = frame.size.width / (CGFloat)bar.items.count;
+    return CGRectMake(frame.origin.x + itemWidth * profileIndex, frame.origin.y,
+                      itemWidth, frame.size.height);
 }
 
 // The recognizer lives on the window: attached to the bar itself it never
@@ -1256,6 +1211,12 @@ static UIImage *PGBCaptureButtonIcon(UIView *button) {
         }
     }
     if (maxX <= minX || maxY <= minY) { CGContextRelease(context); return nil; }
+    NSUInteger opaque = 0;
+    for (size_t i = 0; i < width * height; i++) {
+        if (bytes[i * 4 + 3] > 16) opaque++;
+    }
+    double ratio = (double)opaque / (double)(width * height);
+    if (ratio < 0.02 || ratio > 0.60) { CGContextRelease(context); return nil; }
     CGImageRef cropped = CGBitmapContextCreateImage(context);
     CGContextRelease(context);
     CGImageRef glyph = CGImageCreateWithImageInRect(
@@ -1439,6 +1400,22 @@ static NSTimeInterval PGBLastSync = 0;
 static BOOL PGBLoggedMissingButtons = NO;
 static NSString *PGBLastVisibilityState = nil;
 
+
+// Topmost visible controller + whether a detail page is pushed/presented.
+static BOOL PGBDetailPageVisible(UIViewController *vc, NSMutableSet *visited) {
+    if (!vc || [visited containsObject:vc]) return NO;
+    [visited addObject:vc];
+    if (vc.presentedViewController) return YES;
+    BOOL found = NO;
+    if (PGBCallBool(vc, @"tabBarShouldStayHidden", &found) && found) return YES;
+    if ([vc isKindOfClass:UINavigationController.class] &&
+        ((UINavigationController *)vc).viewControllers.count > 1) return YES;
+    for (UIViewController *child in vc.childViewControllers) {
+        if (PGBDetailPageVisible(child, visited)) return YES;
+    }
+    return NO;
+}
+
 static void PGBSyncWindow(UIWindow *window, BOOL force) {
     if (!window || !window.rootViewController) return;
     if (![NSStringFromClass(window.rootViewController.class) isEqualToString:@"CBLRootViewController"] &&
@@ -1570,8 +1547,10 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     BOOL enabled = PGBIsEnabled();
     BOOL hostHiddenFound = NO;
     BOOL hostHidden = PGBCallBool(controller, @"isPINTabBarHidden", &hostHiddenFound);
-    BOOL presented = window.rootViewController.presentedViewController != nil;
+    BOOL presented = PGBDetailPageVisible(window.rootViewController, [NSMutableSet set]);
     container.hidden = enabled;
+    container.alpha = enabled ? 0.0 : 1.0;
+    container.userInteractionEnabled = !enabled;
     bar.hidden = !enabled || (hostHiddenFound && hostHidden) || presented;
     bar.frame = PGBBarFrame(window);
     NSString *visibilityState = [NSString stringWithFormat:
