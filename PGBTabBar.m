@@ -33,6 +33,7 @@ static const void *PGBDelegateKey = &PGBDelegateKey;
 static const void *PGBToggleTargetKey = &PGBToggleTargetKey;
 static const void *PGBSyncScheduledKey = &PGBSyncScheduledKey;
 static const void *PGBProfileLongPressKey = &PGBProfileLongPressKey;
+static const void *PGBExtraSelectedKey = &PGBExtraSelectedKey;
 static const NSInteger PGBBarTag = 0x504742; // "PGB"
 static NSString *const PGBVersion = @"1.0.0";
 static NSString *const PGBEnabledDefaultsKey = @"PGBEnabled";
@@ -787,14 +788,15 @@ static void PGBPresentSettings(UIWindow *window);
     if ([identifier hasPrefix:@"extra-"]) {
         PGBWriteLog([NSString stringWithFormat:@"tap %@", identifier]);
         if (self.window) PGBActivateTopRightButton(self.window, identifier);
-        // Extra items are actions, not tabs: restore the host selection.
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (self.window) PGBSyncWindow(self.window, YES);
-        });
+        // Keep slider on the extra item until another tab is tapped.
+        objc_setAssociatedObject(self.window, PGBExtraSelectedKey, identifier,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
     }
     NSUInteger index = [PGBTabIdentifiers() indexOfObject:identifier];
     if (index == NSNotFound) return;
+    objc_setAssociatedObject(self.window, PGBExtraSelectedKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     id controller = self.hostController;
     if (!controller && self.window.rootViewController) {
@@ -1061,8 +1063,10 @@ static NSString *PGBLocalizedUIString(NSString *key) {
             cell.detailTextLabel.text = PGBLocalizedUIString(@"alwaysShown");
             cell.accessoryType = UITableViewCellAccessoryNone;
         } else {
-            cell.accessoryType = [PGBVisibleTabs() containsObject:identifier]
-                ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+            BOOL visible = [PGBVisibleTabs() containsObject:identifier];
+            cell.textLabel.text = [NSString stringWithFormat:@"%@  %@",
+                visible ? @"✓" : @"○", [self titleForIdentifier:identifier]];
+            cell.accessoryType = UITableViewCellAccessoryNone;
         }
     } else {
         cell.textLabel.text = PGBLocalizedUIString(@"restoreDefaults");
@@ -1411,6 +1415,20 @@ static BOOL PGBLoggedMissingButtons = NO;
 static NSString *PGBLastVisibilityState = nil;
 
 
+
+static BOOL PGBBottomActionBarVisible(UIView *view, UIWindow *window) {
+    NSString *identifier = view.accessibilityIdentifier;
+    if ([identifier hasPrefix:@"board-tool-"] && !view.hidden && view.alpha > 0.01) {
+        CGRect frame = [view convertRect:view.bounds toView:window];
+        if (frame.origin.y > window.bounds.size.height - 140) return YES;
+    }
+    for (UIView *sub in view.subviews) {
+        if (sub.tag == PGBBarTag) continue;
+        if (PGBBottomActionBarVisible(sub, window)) return YES;
+    }
+    return NO;
+}
+
 static void PGBSyncWindow(UIWindow *window, BOOL force) {
     if (!window || !window.rootViewController) return;
     if (![NSStringFromClass(window.rootViewController.class) isEqualToString:@"CBLRootViewController"] &&
@@ -1527,7 +1545,13 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     }
     BOOL indexFound = NO;
     NSUInteger hostIndex = PGBHostSelectedIndex(controller, &indexFound);
-    if (indexFound && hostIndex < PGBTabIdentifiers().count) {
+    NSString *extraSelected = objc_getAssociatedObject(window, PGBExtraSelectedKey);
+    if (extraSelected) {
+        for (UITabBarItem *item in bar.items) {
+            if ([item.accessibilityIdentifier isEqualToString:extraSelected] &&
+                bar.selectedItem != item) bar.selectedItem = item;
+        }
+    } else if (indexFound && hostIndex < PGBTabIdentifiers().count) {
         for (UITabBarItem *item in bar.items) {
             if ([item.accessibilityIdentifier isEqualToString:PGBTabIdentifiers()[hostIndex]] &&
                 bar.selectedItem != item) {
@@ -1548,7 +1572,7 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     // host's own logic stays readable.
     container.alpha = enabled ? 0.0 : 1.0;
     container.userInteractionEnabled = !enabled;
-    bar.hidden = !enabled || presented || container.hidden;
+    bar.hidden = !enabled || presented || container.hidden || PGBBottomActionBarVisible(window, window);
     bar.frame = PGBBarFrame(window);
     NSString *visibilityState = [NSString stringWithFormat:
         @"enabled=%d hostHidden=%@ presented=%d barHidden=%d",
