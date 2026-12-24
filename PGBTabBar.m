@@ -1536,7 +1536,7 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     container.hidden = enabled;
     container.alpha = enabled ? 0.0 : 1.0;
     container.userInteractionEnabled = !enabled;
-    bar.hidden = !enabled || (hostHiddenFound && hostHidden) || presented;
+    bar.hidden = !enabled || presented; // isPINTabBarHidden reflects our own hiding
     bar.frame = PGBBarFrame(window);
     NSString *visibilityState = [NSString stringWithFormat:
         @"enabled=%d hostHidden=%@ presented=%d barHidden=%d",
