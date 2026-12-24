@@ -1401,36 +1401,6 @@ static BOOL PGBLoggedMissingButtons = NO;
 static NSString *PGBLastVisibilityState = nil;
 
 
-// Detail page only in the currently selected tab / visible chain.
-static BOOL PGBDetailPageVisible(UIWindow *window, id controller) {
-    UIViewController *root = window.rootViewController;
-    if (root.presentedViewController) return YES;
-    BOOL idxFound = NO;
-    NSUInteger idx = PGBHostSelectedIndex(controller, &idxFound);
-    // Collect navigation controllers in the visible hierarchy.
-    NSMutableArray<UIViewController *> *stack = [NSMutableArray arrayWithObject:root];
-    NSMutableSet *visited = [NSMutableSet set];
-    NSMutableArray<UINavigationController *> *navs = [NSMutableArray array];
-    while (stack.count) {
-        UIViewController *vc = stack.lastObject;
-        [stack removeLastObject];
-        if (!vc || [visited containsObject:vc]) continue;
-        [visited addObject:vc];
-        if ([vc isKindOfClass:UINavigationController.class]) [navs addObject:(UINavigationController *)vc];
-        [stack addObjectsFromArray:vc.childViewControllers];
-    }
-    // Only the selected tab's nav (by order) counts; other tabs keep stacks.
-    UINavigationController *selectedNav = nil;
-    if (idxFound && idx < navs.count) selectedNav = navs[idx];
-    if (selectedNav && selectedNav.viewControllers.count > 1) {
-        UIViewController *top = selectedNav.topViewController;
-        BOOL found = NO;
-        BOOL stayHidden = PGBCallBool(top, @"tabBarShouldStayHidden", &found);
-        if (!found || stayHidden) return YES;
-    }
-    return NO;
-}
-
 static void PGBSyncWindow(UIWindow *window, BOOL force) {
     if (!window || !window.rootViewController) return;
     if (![NSStringFromClass(window.rootViewController.class) isEqualToString:@"CBLRootViewController"] &&
@@ -1562,7 +1532,7 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     BOOL enabled = PGBIsEnabled();
     BOOL hostHiddenFound = NO;
     BOOL hostHidden = PGBCallBool(controller, @"isPINTabBarHidden", &hostHiddenFound);
-    BOOL presented = PGBDetailPageVisible(window, controller);
+    BOOL presented = window.rootViewController.presentedViewController != nil;
     container.hidden = enabled;
     container.alpha = enabled ? 0.0 : 1.0;
     container.userInteractionEnabled = !enabled;
