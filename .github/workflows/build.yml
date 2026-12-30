@@ -1,0 +1,26 @@
+name: Build dylib
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feature/**"]
+    paths:
+      - "PGBTabBar.m"
+      - "build.sh"
+      - ".github/workflows/build.yml"
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build PGBTabBar.dylib
+        run: |
+          chmod +x build.sh
+          ./build.sh tabbar
+          file PGBTabBar.dylib
+      - name: Upload dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: PGBTabBar-dylib
+          path: PGBTabBar.dylib
