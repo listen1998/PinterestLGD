@@ -1,0 +1,30 @@
+name: Release dylib
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build PGBTabBar.dylib
+        run: |
+          chmod +x build.sh
+          ./build.sh tabbar
+          file PGBTabBar.dylib
+      - name: Publish Release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" PGBTabBar.dylib --clobber
+          else
+            gh release create "$RELEASE_TAG" PGBTabBar.dylib --title "$RELEASE_TAG" --generate-notes
+          fi
