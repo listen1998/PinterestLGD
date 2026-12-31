@@ -2,12 +2,20 @@ name: Build dylib
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional release tag (e.g. v1.0.0) to upload PGBTabBar.dylib to"
+        required: false
+        type: string
   push:
     branches: [main, "feature/**"]
     paths:
       - "PGBTabBar.m"
       - "build.sh"
       - ".github/workflows/build.yml"
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -24,3 +32,14 @@ jobs:
         with:
           name: PGBTabBar-dylib
           path: PGBTabBar.dylib
+      - name: Upload dylib to Release
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" PGBTabBar.dylib --clobber
+          else
+            gh release create "$RELEASE_TAG" PGBTabBar.dylib --title "$RELEASE_TAG" --generate-notes
+          fi
