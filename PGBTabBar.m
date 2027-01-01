@@ -21,8 +21,11 @@
 //     bottom hierarchy) with a copy button — the log file itself sits in
 //     the app sandbox and is not reachable from outside.
 //
-// Not yet (later steps): badge fidelity, original long-press forwarding,
-// scroll minimisation.
+//   * scroll minimisation: swiping up shrinks the Liquid Glass bar to a
+//     compact icon-only pill with Home (left) and Search (right); swiping
+//     down or returning to top restores the full bar.
+//
+// Not yet (later steps): badge fidelity, original long-press forwarding.
 
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
@@ -33,6 +36,11 @@ static const void *PGBDelegateKey = &PGBDelegateKey;
 static const void *PGBToggleTargetKey = &PGBToggleTargetKey;
 static const void *PGBSyncScheduledKey = &PGBSyncScheduledKey;
 static const void *PGBProfileLongPressKey = &PGBProfileLongPressKey;
+static const void *PGBMinimizedKey = &PGBMinimizedKey;
+static const void *PGBFullItemsKey = &PGBFullItemsKey;
+static const void *PGBCompactItemsKey = &PGBCompactItemsKey;
+static const void *PGBScrollLastYKey = &PGBScrollLastYKey;
+static const void *PGBScrollAccumYKey = &PGBScrollAccumYKey;
 static const NSInteger PGBBarTag = 0x504742; // "PGB"
 static NSString *const PGBVersion = @"1.0.0";
 static NSString *const PGBEnabledDefaultsKey = @"PGBEnabled";
@@ -307,7 +315,24 @@ static UIImage *PGBDrawIcon(NSUInteger index, UIColor *color) {
 
 #pragma mark - Native bar
 
-static CGRect PGBBarFrame(UIWindow *window) {
+static BOOL PGBIsBarMinimized(UIWindow *window) {
+    if (!window) return NO;
+    return [objc_getAssociatedObject(window, PGBMinimizedKey) boolValue];
+}
+
+static CGRect PGBBarFrame(UIWindow *window, BOOL minimized) {
+    if (minimized) {
+        CGFloat winWidth = CGRectGetWidth(window.bounds);
+        CGFloat winHeight = CGRectGetHeight(window.bounds);
+        CGFloat width = MIN(176.0, MAX(148.0, winWidth * 0.42));
+        CGFloat x = floor((winWidth - width) / 2.0);
+        if (PGBBarStyle() == 1) {
+            CGFloat height = 64.0;
+            return CGRectMake(x, winHeight - height - 10.0, width, height);
+        }
+        CGFloat height = 44.0 + window.safeAreaInsets.bottom;
+        return CGRectMake(x, winHeight - height, width, height);
+    }
     // Standard system geometry: a UITabBarController's bar is full-width,
     // 49pt + bottom safe area tall (83pt with a 34pt home-indicator area),
     // anchored to the very bottom; the system insets its floating glass
@@ -326,6 +351,8 @@ static CGRect PGBBarFrame(UIWindow *window) {
     return CGRectMake(0.0, CGRectGetHeight(window.bounds) - height,
                       CGRectGetWidth(window.bounds), height);
 }
+
+static void PGBSetBarMinimized(UIWindow *window, BOOL minimized, BOOL animated);
 
 
 #pragma mark - Home reselection (scroll to top, then refresh)
@@ -580,6 +607,7 @@ static void PGBPresentSettings(UIWindow *window);
 // it scoped to the Profile item so it cannot interfere elsewhere.
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
        shouldReceiveTouch:(UITouch *)touch {
+    if (PGBIsBarMinimized(self.window)) return NO;
     if (gestureRecognizer.view != self.window) return YES; // button-attached
     CGRect profileFrame = [self profileItemFrameInWindow];
     if (CGRectIsNull(profileFrame)) return NO;
@@ -629,6 +657,10 @@ static void PGBPresentSettings(UIWindow *window);
             PGBWriteLog(@"tap skipped: host already on this index");
         }
         return;
+    }
+
+    if (self.window && PGBIsBarMinimized(self.window)) {
+        PGBSetBarMinimized(self.window, NO, YES);
     }
 
     SEL selector = sel_registerName("setSelectedIndex:");
@@ -820,7 +852,7 @@ static void PGBPresentSettings(UIWindow *window) {
 }
 
 static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
-    UITabBar *bar = [[UITabBar alloc] initWithFrame:PGBBarFrame(window)];
+    UITabBar *bar = [[UITabBar alloc] initWithFrame:PGBBarFrame(window, NO)];
     bar.tag = PGBBarTag;
     bar.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
     bar.itemPositioning = UITabBarItemPositioningFill;
@@ -835,6 +867,7 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
 
     NSArray<NSString *> *labels = PGBLocalizedTitles();
     NSMutableArray<UITabBarItem *> *items = [NSMutableArray array];
+    NSMutableArray<UITabBarItem *> *compactItems = [NSMutableArray array];
     for (NSUInteger i = 0; i < PGBTabIdentifiers().count; i++) {
         UIImage *image = [PGBDrawIcon(i, UIColor.blackColor)
             imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
@@ -846,9 +879,20 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
         item.accessibilityIdentifier = PGBTabIdentifiers()[i];
         item.accessibilityLabel = labels[i];
         [items addObject:item];
+
+        if (i < 2) {
+            UITabBarItem *compact = [[UITabBarItem alloc] initWithTitle:nil
+                                                                  image:image
+                                                          selectedImage:selectedImage];
+            compact.accessibilityIdentifier = PGBTabIdentifiers()[i];
+            compact.accessibilityLabel = labels[i];
+            [compactItems addObject:compact];
+        }
     }
     bar.items = items;
     bar.selectedItem = items.firstObject;
+    objc_setAssociatedObject(bar, PGBFullItemsKey, items, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(bar, PGBCompactItemsKey, compactItems, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     PGBTabDelegate *delegate = [PGBTabDelegate new];
     delegate.window = window;
@@ -866,9 +910,54 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
     }
     objc_setAssociatedObject(window, PGBDelegateKey, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(window, PGBBarKey, bar, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(window, PGBMinimizedKey, @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [window addSubview:bar];
     PGBWriteLog([NSString stringWithFormat:@"installed native bar v%@", PGBVersion]);
     return bar;
+}
+
+static void PGBSetBarMinimized(UIWindow *window, BOOL minimized, BOOL animated) {
+    if (!window) return;
+    if (PGBIsBarMinimized(window) == minimized) return;
+    objc_setAssociatedObject(window, PGBMinimizedKey, @(minimized), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+    UITabBar *bar = objc_getAssociatedObject(window, PGBBarKey);
+    if (!bar || bar.superview != window) return;
+
+    NSArray<UITabBarItem *> *fullItems = objc_getAssociatedObject(bar, PGBFullItemsKey);
+    NSArray<UITabBarItem *> *compactItems = objc_getAssociatedObject(bar, PGBCompactItemsKey);
+    NSArray<UITabBarItem *> *targetItems = minimized ? compactItems : fullItems;
+
+    PGBTabDelegate *delegate = objc_getAssociatedObject(window, PGBDelegateKey);
+    BOOL indexFound = NO;
+    NSUInteger hostIndex = PGBHostSelectedIndex(delegate.hostController, &indexFound);
+    if (!indexFound && bar.selectedItem) {
+        hostIndex = [bar.items indexOfObject:bar.selectedItem];
+        indexFound = (hostIndex != NSNotFound);
+    }
+
+    CGRect targetFrame = PGBBarFrame(window, minimized);
+    void (^apply)(void) = ^{
+        if (targetItems.count) {
+            [bar setItems:targetItems animated:animated];
+            bar.selectedItem = (indexFound && hostIndex < targetItems.count) ? targetItems[hostIndex] : nil;
+        }
+        bar.frame = targetFrame;
+        [bar layoutIfNeeded];
+    };
+
+    if (animated && !bar.hidden) {
+        [UIView animateWithDuration:0.32
+                              delay:0
+             usingSpringWithDamping:0.86
+              initialSpringVelocity:0.4
+                            options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                         animations:apply
+                         completion:nil];
+    } else {
+        apply();
+    }
+    PGBWriteLog([NSString stringWithFormat:@"bar minimized=%d", minimized]);
 }
 
 #pragma mark - Toggle (recovery switch)
@@ -1027,20 +1116,29 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     delegate.hostController = controller;
 
     // Keep titles in the current system language even if it changed
-    // while the app was running.
+    // while the app was running (compact items stay icon-only).
     NSArray<NSString *> *titles = PGBLocalizedTitles();
-    for (NSUInteger i = 0; i < bar.items.count && i < titles.count; i++) {
-        if (![bar.items[i].title isEqualToString:titles[i]]) {
-            bar.items[i].title = titles[i];
-            bar.items[i].accessibilityLabel = titles[i];
+    NSArray<UITabBarItem *> *fullItems = objc_getAssociatedObject(bar, PGBFullItemsKey);
+    NSArray<UITabBarItem *> *compactItems = objc_getAssociatedObject(bar, PGBCompactItemsKey);
+    for (NSUInteger i = 0; i < fullItems.count && i < titles.count; i++) {
+        if (![fullItems[i].title isEqualToString:titles[i]]) {
+            fullItems[i].title = titles[i];
+            fullItems[i].accessibilityLabel = titles[i];
+        }
+    }
+    for (NSUInteger i = 0; i < compactItems.count && i < titles.count; i++) {
+        if (![compactItems[i].accessibilityLabel isEqualToString:titles[i]]) {
+            compactItems[i].accessibilityLabel = titles[i];
         }
     }
 
+    BOOL minimized = PGBIsBarMinimized(window);
 
     // Attach the Profile long-press directly to the rightmost tab button
     // views (both duplicate sets). Window/bar-level recognizers never
-    // fired against the system's tab-bar gestures.
-    {
+    // fired against the system's tab-bar gestures. Skip when minimized
+    // because the rightmost button is Search, not Profile.
+    if (!minimized && bar.items.count >= 3) {
         NSMutableArray<UIView *> *tabButtons = [NSMutableArray array];
         NSMutableArray<UIView *> *stack = [bar.subviews mutableCopy];
         while (stack.count) {
@@ -1074,7 +1172,7 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
                 NSStringFromCGRect([button convertRect:button.bounds toView:window])]);
         }
     }
-    CGRect frame = PGBBarFrame(window);
+    CGRect frame = PGBBarFrame(window, minimized);
     if (!CGRectEqualToRect(bar.frame, frame)) bar.frame = frame;
 
     BOOL enabled = PGBIsEnabled();
@@ -1086,6 +1184,9 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
     // its visibility back to the host instead of forcing it visible.
     container.hidden = enabled ? YES : (hostHiddenFound ? hostHidden : NO);
     bar.hidden = !enabled || (hostHiddenFound && hostHidden) || presented;
+    if (bar.hidden && PGBIsBarMinimized(window)) {
+        PGBSetBarMinimized(window, NO, NO);
+    }
 
     NSString *visibilityState = [NSString stringWithFormat:
         @"enabled=%d hostHidden=%@ presented=%d barHidden=%d containerHidden=%d",
@@ -1098,9 +1199,11 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
 
     BOOL indexFound = NO;
     NSUInteger hostIndex = PGBHostSelectedIndex(controller, &indexFound);
-    if (indexFound && hostIndex < bar.items.count &&
-        bar.selectedItem != bar.items[hostIndex]) {
-        bar.selectedItem = bar.items[hostIndex];
+    if (indexFound) {
+        UITabBarItem *expected = hostIndex < bar.items.count ? bar.items[hostIndex] : nil;
+        if (bar.selectedItem != expected) {
+            bar.selectedItem = expected;
+        }
     }
 
     if (!bar.hidden && window.subviews.lastObject != bar) {
@@ -1295,6 +1398,53 @@ static void PGBShowReport(UIWindow *window) {
     });
 }
 
+#pragma mark - Scroll minimisation
+
+static void PGBHandleScrollViewBoundsChange(UIScrollView *scrollView) {
+    UIWindow *window = scrollView.window;
+    if (!window || !window.isKeyWindow) return;
+    if (!PGBIsEnabled()) return;
+    UITabBar *bar = objc_getAssociatedObject(window, PGBBarKey);
+    if (!bar || bar.hidden || [scrollView isDescendantOfView:bar]) return;
+    if (CGRectGetWidth(scrollView.bounds) <= 200 || CGRectGetHeight(scrollView.bounds) <= 200) return;
+    if (scrollView.contentSize.height <= scrollView.bounds.size.height + 10) return;
+
+    CGFloat newY = scrollView.contentOffset.y;
+    NSNumber *lastNum = objc_getAssociatedObject(scrollView, PGBScrollLastYKey);
+    objc_setAssociatedObject(scrollView, PGBScrollLastYKey, @(newY), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!lastNum) return;
+
+    CGFloat dy = newY - lastNum.doubleValue;
+    if (fabs(dy) < 0.5) return;
+
+    CGFloat top = -MAX(scrollView.adjustedContentInset.top,
+                       scrollView.contentInset.top + scrollView.safeAreaInsets.top);
+    if (newY <= top + 4.0) {
+        objc_setAssociatedObject(scrollView, PGBScrollAccumYKey, @0, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (PGBIsBarMinimized(window)) PGBSetBarMinimized(window, NO, YES);
+        return;
+    }
+
+    if (!scrollView.isDragging && !scrollView.isDecelerating) return;
+
+    CGFloat maxY = MAX(top, scrollView.contentSize.height - scrollView.bounds.size.height +
+                            scrollView.adjustedContentInset.bottom);
+    if (newY >= maxY - 2.0 && dy < 0) return;
+
+    CGFloat accum = [objc_getAssociatedObject(scrollView, PGBScrollAccumYKey) doubleValue];
+    if ((dy > 0 && accum < 0) || (dy < 0 && accum > 0)) accum = 0;
+    accum += dy;
+
+    if (accum > 24.0 && newY > top + 20.0) {
+        accum = 0;
+        PGBSetBarMinimized(window, YES, YES);
+    } else if (accum < -18.0) {
+        accum = 0;
+        PGBSetBarMinimized(window, NO, YES);
+    }
+    objc_setAssociatedObject(scrollView, PGBScrollAccumYKey, @(accum), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 #pragma mark - Bootstrap
 
 @interface PGBBootstrap : NSObject
@@ -1313,6 +1463,16 @@ static void PGBShowReport(UIWindow *window) {
             if (window.isKeyWindow) PGBScheduleSync(window);
         });
         method_setImplementation(original, replacement);
+
+        Method scrollSetBounds = class_getInstanceMethod(UIScrollView.class, @selector(setBounds:));
+        if (scrollSetBounds) {
+            IMP origSetBounds = method_getImplementation(scrollSetBounds);
+            IMP newSetBounds = imp_implementationWithBlock(^(UIScrollView *scrollView, CGRect bounds) {
+                ((void (*)(id, SEL, CGRect))origSetBounds)(scrollView, @selector(setBounds:), bounds);
+                PGBHandleScrollViewBoundsChange(scrollView);
+            });
+            method_setImplementation(scrollSetBounds, newSetBounds);
+        }
 
         [NSNotificationCenter.defaultCenter
             addObserverForName:UIApplicationDidBecomeActiveNotification
