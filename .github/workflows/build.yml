@@ -41,5 +41,9 @@ jobs:
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" PGBTabBar.dylib --clobber
           else
-            gh release create "$RELEASE_TAG" PGBTabBar.dylib --title "$RELEASE_TAG" --generate-notes
+            EXTRA=""
+            case "$RELEASE_TAG" in
+              *-*) EXTRA="--prerelease" ;;
+            esac
+            gh release create "$RELEASE_TAG" PGBTabBar.dylib --title "$RELEASE_TAG" $EXTRA --generate-notes
           fi

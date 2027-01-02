@@ -1,4 +1,4 @@
-// PGBTabBar — Pinterest liquid-glass bottom bar replacement. Version 1.0.0.
+// PGBTabBar — Pinterest liquid-glass bottom bar replacement. Version 1.1.0-beta.1.
 //
 // Route: replace Pinterest's custom bottom bar with a native UITabBar so the
 // system provides the Liquid Glass surface, lens and drag selection. This
@@ -45,7 +45,7 @@ static const void *PGBScrollAccumYKey = &PGBScrollAccumYKey;
 static BOOL PGBMinimizeAnimating = NO;
 static NSUInteger PGBMinimizeGeneration = 0;
 static const NSInteger PGBBarTag = 0x504742; // "PGB"
-static NSString *const PGBVersion = @"1.0.0";
+static NSString *const PGBVersion = @"1.1.0-beta.1";
 static NSString *const PGBEnabledDefaultsKey = @"PGBEnabled";
 static NSString *const PGBBarStyleDefaultsKey = @"PGBBarStyle"; // 0 standard, 1 floating (legacy)
 static NSString *const PGBScrollMinimizeDefaultsKey = @"PGBScrollMinimize";
