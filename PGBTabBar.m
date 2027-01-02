@@ -42,6 +42,8 @@ static const void *PGBProfileLongPressKey = &PGBProfileLongPressKey;
 static const void *PGBMinimizedKey = &PGBMinimizedKey;
 static const void *PGBScrollLastYKey = &PGBScrollLastYKey;
 static const void *PGBScrollAccumYKey = &PGBScrollAccumYKey;
+static BOOL PGBMinimizeAnimating = NO;
+static NSUInteger PGBMinimizeGeneration = 0;
 static const NSInteger PGBBarTag = 0x504742; // "PGB"
 static NSString *const PGBVersion = @"1.0.0";
 static NSString *const PGBEnabledDefaultsKey = @"PGBEnabled";
@@ -971,9 +973,6 @@ static void PGBPresentSettings(UIWindow *window) {
     }
     [top presentViewController:nav animated:YES completion:nil];
 }
-
-static BOOL PGBMinimizeAnimating = NO;
-static NSUInteger PGBMinimizeGeneration = 0;
 
 static void PGBConfigureTabBar(UITabBar *bar) {
     bar.tag = PGBBarTag;
