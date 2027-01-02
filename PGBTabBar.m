@@ -567,6 +567,53 @@ static void PGBHandleHomeReselection(UIWindow *window, id controller) {
     }
 }
 
+static NSArray<NSString *> *PGBLocalizedTitles(void);
+
+// Returns 0 (home), 1 (search), 2 (profile), or -1 (unknown).
+static NSInteger PGBTabButtonRole(UIView *button) {
+    if (!button) return -1;
+    NSString *ident = button.accessibilityIdentifier;
+    if (ident.length) {
+        NSUInteger idx = [PGBTabIdentifiers() indexOfObject:ident];
+        if (idx != NSNotFound) return (NSInteger)idx;
+    }
+    NSArray<NSString *> *titles = PGBLocalizedTitles();
+    NSString *label = button.accessibilityLabel;
+    if (label.length) {
+        NSUInteger idx = [titles indexOfObject:label];
+        if (idx != NSNotFound) return (NSInteger)idx;
+    }
+    NSMutableArray<UIView *> *stack = [button.subviews mutableCopy];
+    while (stack.count) {
+        UIView *sub = stack.lastObject;
+        [stack removeLastObject];
+        if ([sub isKindOfClass:UILabel.class]) {
+            NSString *text = ((UILabel *)sub).text;
+            if (text.length) {
+                NSUInteger idx = [titles indexOfObject:text];
+                if (idx != NSNotFound) return (NSInteger)idx;
+            }
+        }
+        [stack addObjectsFromArray:sub.subviews];
+    }
+    return -1;
+}
+
+static NSArray<UIView *> *PGBCollectNativeTabButtons(UITabBar *bar) {
+    NSMutableArray<UIView *> *tabButtons = [NSMutableArray array];
+    if (!bar) return tabButtons;
+    NSMutableArray<UIView *> *stack = [bar.subviews mutableCopy];
+    while (stack.count) {
+        UIView *view = stack.lastObject;
+        [stack removeLastObject];
+        if ([NSStringFromClass(view.class) containsString:@"TabButton"]) {
+            [tabButtons addObject:view];
+        }
+        [stack addObjectsFromArray:view.subviews];
+    }
+    return tabButtons;
+}
+
 @interface PGBTabDelegate : NSObject <UITabBarDelegate, UIGestureRecognizerDelegate>
 @property (nonatomic, weak) UIWindow *window;
 @property (nonatomic, weak) id hostController;
@@ -583,74 +630,84 @@ static void PGBPresentSettings(UIWindow *window);
         !self.window || PGBIsBarMinimized(self.window) || PGBMinimizeAnimating) {
         return CGRectNull;
     }
-    NSMutableArray<UIView *> *tabButtons = [NSMutableArray array];
-    NSMutableArray<UIView *> *stack = [bar.subviews mutableCopy];
-    while (stack.count) {
-        UIView *view = stack.lastObject;
-        [stack removeLastObject];
-        if ([NSStringFromClass(view.class) containsString:@"TabButton"]) {
-            CGRect f = [view convertRect:view.bounds toView:self.window];
-            if (CGRectGetWidth(f) > 10.0 && CGRectGetHeight(f) > 10.0) {
-                [tabButtons addObject:view];
+    NSArray<UIView *> *allButtons = PGBCollectNativeTabButtons(bar);
+    NSMutableArray<UIView *> *laidOut = [NSMutableArray array];
+    CGRect profileRect = CGRectNull;
+    CGRect searchRect = CGRectNull;
+    for (UIView *view in allButtons) {
+        CGRect f = [view convertRect:view.bounds toView:self.window];
+        if (CGRectGetWidth(f) <= 10.0 || CGRectGetHeight(f) <= 10.0) continue;
+        [laidOut addObject:view];
+        NSInteger role = PGBTabButtonRole(view);
+        if (role == 2) {
+            profileRect = CGRectIsNull(profileRect) ? f : CGRectUnion(profileRect, f);
+        } else if (role == 1) {
+            searchRect = CGRectIsNull(searchRect) ? f : CGRectUnion(searchRect, f);
+        }
+    }
+
+    if (CGRectIsNull(profileRect) && laidOut.count >= 3) {
+        [laidOut sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
+            CGFloat ax = CGRectGetMidX([a convertRect:a.bounds toView:self.window]);
+            CGFloat bx = CGRectGetMidX([b convertRect:b.bounds toView:self.window]);
+            return ax < bx ? NSOrderedAscending : (ax > bx ? NSOrderedDescending : NSOrderedSame);
+        }];
+        NSMutableArray<UIView *> *buckets = [NSMutableArray array];
+        for (UIView *button in laidOut) {
+            CGFloat midX = CGRectGetMidX([button convertRect:button.bounds toView:self.window]);
+            BOOL duplicate = NO;
+            for (UIView *kept in buckets) {
+                CGFloat keptMidX = CGRectGetMidX([kept convertRect:kept.bounds toView:self.window]);
+                if (fabs(keptMidX - midX) < 16.0) { duplicate = YES; break; }
+            }
+            if (!duplicate) [buckets addObject:button];
+        }
+        if (buckets.count >= 3) {
+            CGRect firstRect = [buckets.firstObject convertRect:buckets.firstObject.bounds toView:self.window];
+            CGRect candProfile = [buckets.lastObject convertRect:buckets.lastObject.bounds toView:self.window];
+            if (CGRectGetMidX(candProfile) - CGRectGetMidX(firstRect) > 40.0) {
+                profileRect = candProfile;
+                searchRect = [buckets[buckets.count - 2] convertRect:buckets[buckets.count - 2].bounds toView:self.window];
             }
         }
-        [stack addObjectsFromArray:view.subviews];
     }
-    if (tabButtons.count == 0) return CGRectNull;
+    if (CGRectIsNull(profileRect)) return CGRectNull;
 
-    [tabButtons sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
-        CGFloat ax = [a convertRect:a.bounds toView:self.window].origin.x;
-        CGFloat bx = [b convertRect:b.bounds toView:self.window].origin.x;
-        return ax < bx ? NSOrderedAscending : (ax > bx ? NSOrderedDescending : NSOrderedSame);
-    }];
-    // The bar's hierarchy contains two sets of tab buttons; dedupe by
-    // x so we have one entry per tab slot before picking Profile.
-    NSMutableArray<UIView *> *unique = [NSMutableArray array];
-    for (UIView *button in tabButtons) {
-        CGFloat x = [button convertRect:button.bounds toView:self.window].origin.x;
-        BOOL duplicate = NO;
-        for (UIView *kept in unique) {
-            CGFloat keptX = [kept convertRect:kept.bounds toView:self.window].origin.x;
-            if (fabs(keptX - x) < 1.0) { duplicate = YES; break; }
-        }
-        if (!duplicate) [unique addObject:button];
+    CGFloat minX = CGRectGetMinX(profileRect);
+    if (!CGRectIsNull(searchRect)) {
+        CGFloat splitX = (CGRectGetMidX(searchRect) + CGRectGetMidX(profileRect)) / 2.0;
+        minX = MAX(minX, splitX);
     }
-    if (unique.count < 3) return CGRectNull;
-
-    CGRect firstRect = [unique.firstObject convertRect:unique.firstObject.bounds toView:self.window];
-    CGRect searchRect = [unique[unique.count - 2] convertRect:unique[unique.count - 2].bounds toView:self.window];
-    CGRect profileRect = [unique.lastObject convertRect:unique.lastObject.bounds toView:self.window];
-    if (CGRectGetMinX(profileRect) - CGRectGetMinX(firstRect) <= 40.0) return CGRectNull;
-
-    // Adjacent _UITabButton frames slightly overlap (~8pt); trim the left
-    // edge at the midpoint between Search and Profile so long-pressing
-    // Search can never hit Profile's rect.
-    CGFloat splitX = (CGRectGetMidX(searchRect) + CGRectGetMidX(profileRect)) / 2.0;
-    CGFloat minX = MAX(CGRectGetMinX(profileRect), splitX);
-    CGFloat width = CGRectGetMaxX(profileRect) - minX;
+    CGFloat maxX = CGRectGetMaxX(profileRect) + 6.0;
+    CGFloat width = maxX - minX;
     if (width <= 0) return CGRectNull;
-    return CGRectMake(minX, CGRectGetMinY(profileRect) - 4.0,
-                      width, CGRectGetHeight(profileRect) + 8.0);
+    return CGRectMake(minX, CGRectGetMinY(profileRect) - 6.0,
+                      width, CGRectGetHeight(profileRect) + 12.0);
 }
 
-// Check both attached button identity and exact touch coordinates so
-// Home and Search can never trigger settings.
+// Check both attached button role and touch coordinates so Home and
+// Search can never trigger settings.
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
        shouldReceiveTouch:(UITouch *)touch {
     if (!self.window || PGBIsBarMinimized(self.window) || PGBMinimizeAnimating) return NO;
-    CGRect profileFrame = [self profileItemFrameInWindow];
-    if (CGRectIsNull(profileFrame)) return NO;
+    UITabBar *bar = objc_getAssociatedObject(self.window, PGBBarKey);
+    if (!bar || bar.hidden || bar.alpha < 0.5 || !bar.userInteractionEnabled) return NO;
 
+    CGPoint point = [touch locationInView:self.window];
+    CGRect profileFrame = [self profileItemFrameInWindow];
     UIView *view = gestureRecognizer.view;
     if (view != self.window) {
-        NSString *ident = view.accessibilityIdentifier;
-        if (ident.length > 0 && ![ident isEqualToString:@"tab-bar-button-profile"]) {
-            return NO;
+        NSInteger role = PGBTabButtonRole(view);
+        if (role == 0 || role == 1) return NO;
+        if (role == 2) {
+            if (!CGRectIsNull(profileFrame)) {
+                return CGRectContainsPoint(profileFrame, point);
+            }
+            return YES;
         }
-        CGRect viewFrame = [view convertRect:view.bounds toView:self.window];
-        if (!CGRectIntersectsRect(viewFrame, profileFrame)) return NO;
     }
-    return CGRectContainsPoint(profileFrame, [touch locationInView:self.window]);
+    if (CGRectIsNull(profileFrame)) return NO;
+    return CGRectContainsPoint(profileFrame, point);
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
@@ -661,17 +718,33 @@ static void PGBPresentSettings(UIWindow *window);
 - (void)handleProfileLongPress:(UILongPressGestureRecognizer *)recognizer {
     if (recognizer.state != UIGestureRecognizerStateBegan) return;
     if (!self.window || PGBIsBarMinimized(self.window) || PGBMinimizeAnimating) return;
-    CGRect profileFrame = [self profileItemFrameInWindow];
-    if (CGRectIsNull(profileFrame)) return;
-    CGPoint location = [recognizer locationInView:self.window];
-    if (!CGRectContainsPoint(profileFrame, location)) return;
+
+    UIView *view = recognizer.view;
+    if (view != self.window) {
+        NSInteger role = PGBTabButtonRole(view);
+        if (role == 0 || role == 1) return;
+        if (role != 2) {
+            CGRect profileFrame = [self profileItemFrameInWindow];
+            if (CGRectIsNull(profileFrame) ||
+                !CGRectContainsPoint(profileFrame, [recognizer locationInView:self.window])) {
+                return;
+            }
+        }
+    } else {
+        CGRect profileFrame = [self profileItemFrameInWindow];
+        if (CGRectIsNull(profileFrame) ||
+            !CGRectContainsPoint(profileFrame, [recognizer locationInView:self.window])) {
+            return;
+        }
+    }
 
     static NSTimeInterval lastTriggered = 0;
     NSTimeInterval now = NSDate.date.timeIntervalSince1970;
     if (now - lastTriggered < 0.5) return;
     lastTriggered = now;
 
-    PGBWriteLog(@"profile long-press: opening settings");
+    PGBWriteLog([NSString stringWithFormat:@"profile long-press: opening settings (view=%@)",
+                 NSStringFromClass(view.class)]);
     [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
     PGBPresentSettings(self.window);
 }
@@ -1094,7 +1167,7 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
         [[UILongPressGestureRecognizer alloc] initWithTarget:delegate
                                                     action:@selector(handleProfileLongPress:)];
     profileLongPress.minimumPressDuration = 0.45;
-    profileLongPress.cancelsTouchesInView = YES;
+    profileLongPress.cancelsTouchesInView = NO;
     profileLongPress.delegate = delegate;
     [window addGestureRecognizer:profileLongPress];
     objc_setAssociatedObject(window, PGBProfileLongPressKey, profileLongPress,
@@ -1424,44 +1497,38 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
         rightPill.userInteractionEnabled = minimized;
     }
 
-    // Attach the Profile long-press directly to the laid-out rightmost
-    // (Profile) tab button views (both duplicate sets). Wait until all 3
-    // buttons have real frames so un-laid-out (x=0) buttons never receive it.
+    // Attach the Profile long-press directly to the Profile tab button
+    // views (both duplicate sets), identified by role with a rightmost
+    // midX bucket fallback so Home/Search never receive it.
     if (barVisible && !bar.hidden && !PGBMinimizeAnimating && !PGBIsBarMinimized(window)) {
-        NSMutableArray<UIView *> *tabButtons = [NSMutableArray array];
-        NSMutableArray<UIView *> *stack = [bar.subviews mutableCopy];
-        while (stack.count) {
-            UIView *view = stack.lastObject;
-            [stack removeLastObject];
-            if ([NSStringFromClass(view.class) containsString:@"TabButton"]) {
-                [tabButtons addObject:view];
-            }
-            [stack addObjectsFromArray:view.subviews];
-        }
-        NSMutableArray<NSNumber *> *uniqueXs = [NSMutableArray array];
-        CGFloat minX = CGFLOAT_MAX;
-        CGFloat maxX = -CGFLOAT_MAX;
+        NSArray<UIView *> *tabButtons = PGBCollectNativeTabButtons(bar);
+        NSMutableArray<NSNumber *> *buckets = [NSMutableArray array];
+        CGFloat minMidX = CGFLOAT_MAX;
+        CGFloat maxMidX = -CGFLOAT_MAX;
         for (UIView *button in tabButtons) {
             CGRect f = [button convertRect:button.bounds toView:window];
             if (CGRectGetWidth(f) <= 10.0 || CGRectGetHeight(f) <= 10.0) continue;
-            CGFloat x = CGRectGetMinX(f);
-            minX = MIN(minX, x);
-            maxX = MAX(maxX, x);
+            CGFloat midX = CGRectGetMidX(f);
+            minMidX = MIN(minMidX, midX);
+            maxMidX = MAX(maxMidX, midX);
             BOOL seen = NO;
-            for (NSNumber *existingX in uniqueXs) {
-                if (fabs(existingX.doubleValue - x) < 1.0) { seen = YES; break; }
+            for (NSNumber *existingMidX in buckets) {
+                if (fabs(existingMidX.doubleValue - midX) < 16.0) { seen = YES; break; }
             }
-            if (!seen) [uniqueXs addObject:@(x)];
+            if (!seen) [buckets addObject:@(midX)];
         }
-        BOOL layoutReady = (uniqueXs.count >= 3 && (maxX - minX) > 40.0);
+        BOOL layoutReady = (buckets.count >= 3 && (maxMidX - minMidX) > 40.0);
         for (UIView *button in tabButtons) {
             CGRect f = [button convertRect:button.bounds toView:window];
-            NSString *ident = button.accessibilityIdentifier;
-            BOOL idAllowed = (ident.length == 0 || [ident isEqualToString:@"tab-bar-button-profile"]);
-            BOOL isProfile = layoutReady &&
-                             CGRectGetWidth(f) > 10.0 && CGRectGetHeight(f) > 10.0 &&
-                             fabs(CGRectGetMinX(f) - maxX) <= 1.0 &&
-                             idAllowed;
+            NSInteger role = PGBTabButtonRole(button);
+            BOOL isProfile = NO;
+            if (role == 2) {
+                isProfile = YES;
+            } else if (role == -1 && layoutReady &&
+                       CGRectGetWidth(f) > 10.0 && CGRectGetHeight(f) > 10.0 &&
+                       fabs(CGRectGetMidX(f) - maxMidX) <= 12.0) {
+                isProfile = YES;
+            }
             UILongPressGestureRecognizer *existing =
                 objc_getAssociatedObject(button, PGBProfileLongPressKey);
             if (!isProfile) {
@@ -1483,8 +1550,9 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
             objc_setAssociatedObject(button, PGBProfileLongPressKey, recognizer,
                                      OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             PGBWriteLog([NSString stringWithFormat:
-                @"profile long-press attached to %@ frame=%@",
-                NSStringFromClass(button.class),
+                @"profile long-press attached to %@ role=%ld id=%@ label=%@ frame=%@",
+                NSStringFromClass(button.class), (long)role,
+                button.accessibilityIdentifier ?: @"", button.accessibilityLabel ?: @"",
                 NSStringFromCGRect(f)]);
         }
     }
@@ -1587,6 +1655,14 @@ static NSString *PGBBuildReport(UIWindow *window) {
     [report appendFormat:@"nativeBar frame=%@ hidden=%d selected=%@\n",
      bar ? NSStringFromCGRect(bar.frame) : @"-",
      bar.hidden, bar.selectedItem.accessibilityIdentifier ?: @"nil"];
+    for (UIView *btn in PGBCollectNativeTabButtons(bar)) {
+        CGRect f = [btn convertRect:btn.bounds toView:window];
+        BOOL hasLP = (objc_getAssociatedObject(btn, PGBProfileLongPressKey) != nil);
+        [report appendFormat:@"nativeTabButton %@ role=%ld id=%@ label=%@ frame=%@ interact=%d hasLP=%d\n",
+         NSStringFromClass(btn.class), (long)PGBTabButtonRole(btn),
+         btn.accessibilityIdentifier ?: @"", btn.accessibilityLabel ?: @"",
+         NSStringFromCGRect(f), btn.userInteractionEnabled, hasLP];
+    }
 
 
     // Diagnostics for reselection/long-press forwarding: what the
