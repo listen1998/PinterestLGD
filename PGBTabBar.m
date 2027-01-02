@@ -46,6 +46,7 @@ static const NSInteger PGBBarTag = 0x504742; // "PGB"
 static NSString *const PGBVersion = @"1.0.0";
 static NSString *const PGBEnabledDefaultsKey = @"PGBEnabled";
 static NSString *const PGBBarStyleDefaultsKey = @"PGBBarStyle"; // 0 standard, 1 floating (legacy)
+static NSString *const PGBScrollMinimizeDefaultsKey = @"PGBScrollMinimize";
 
 static NSArray<NSString *> *PGBTabIdentifiers(void) {
     return @[@"tab-bar-button-home", @"tab-bar-button-search", @"tab-bar-button-profile"];
@@ -96,6 +97,16 @@ static NSInteger PGBBarStyle(void) {
 
 static void PGBSetBarStyle(NSInteger style) {
     [NSUserDefaults.standardUserDefaults setInteger:style forKey:PGBBarStyleDefaultsKey];
+}
+
+static BOOL PGBIsScrollMinimizeEnabled(void) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    if (![defaults objectForKey:PGBScrollMinimizeDefaultsKey]) return YES;
+    return [defaults boolForKey:PGBScrollMinimizeDefaultsKey];
+}
+
+static void PGBSetScrollMinimizeEnabled(BOOL enabled) {
+    [NSUserDefaults.standardUserDefaults setBool:enabled forKey:PGBScrollMinimizeDefaultsKey];
 }
 
 #pragma mark - Host controller access (all dynamic, no private headers)
@@ -566,53 +577,77 @@ static void PGBPresentSettings(UIWindow *window);
 
 - (CGRect)profileItemFrameInWindow {
     UITabBar *bar = objc_getAssociatedObject(self.window, PGBBarKey);
-    if (!bar || bar.hidden || !self.window) return CGRectNull;
+    if (!bar || bar.hidden || bar.alpha < 0.5 || !bar.userInteractionEnabled ||
+        !self.window || PGBIsBarMinimized(self.window) || PGBMinimizeAnimating) {
+        return CGRectNull;
+    }
     NSMutableArray<UIView *> *tabButtons = [NSMutableArray array];
     NSMutableArray<UIView *> *stack = [bar.subviews mutableCopy];
     while (stack.count) {
         UIView *view = stack.lastObject;
         [stack removeLastObject];
         if ([NSStringFromClass(view.class) containsString:@"TabButton"]) {
-            [tabButtons addObject:view];
+            CGRect f = [view convertRect:view.bounds toView:self.window];
+            if (CGRectGetWidth(f) > 10.0 && CGRectGetHeight(f) > 10.0) {
+                [tabButtons addObject:view];
+            }
         }
         [stack addObjectsFromArray:view.subviews];
     }
-    if (tabButtons.count >= 3) {
-        [tabButtons sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
-            CGFloat ax = [a convertRect:a.bounds toView:self.window].origin.x;
-            CGFloat bx = [b convertRect:b.bounds toView:self.window].origin.x;
-            return ax < bx ? NSOrderedAscending : NSOrderedDescending;
-        }];
-        // The bar's hierarchy contains two sets of tab buttons; dedupe by
-        // x so index 2 is really Profile, not a duplicate Search button.
-        NSMutableArray<UIView *> *unique = [NSMutableArray array];
-        for (UIView *button in tabButtons) {
-            CGFloat x = [button convertRect:button.bounds toView:self.window].origin.x;
-            BOOL duplicate = NO;
-            for (UIView *kept in unique) {
-                CGFloat keptX = [kept convertRect:kept.bounds toView:self.window].origin.x;
-                if (fabs(keptX - x) < 1) { duplicate = YES; break; }
-            }
-            if (!duplicate) [unique addObject:button];
+    if (tabButtons.count == 0) return CGRectNull;
+
+    [tabButtons sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
+        CGFloat ax = [a convertRect:a.bounds toView:self.window].origin.x;
+        CGFloat bx = [b convertRect:b.bounds toView:self.window].origin.x;
+        return ax < bx ? NSOrderedAscending : (ax > bx ? NSOrderedDescending : NSOrderedSame);
+    }];
+    // The bar's hierarchy contains two sets of tab buttons; dedupe by
+    // x so we have one entry per tab slot before picking Profile.
+    NSMutableArray<UIView *> *unique = [NSMutableArray array];
+    for (UIView *button in tabButtons) {
+        CGFloat x = [button convertRect:button.bounds toView:self.window].origin.x;
+        BOOL duplicate = NO;
+        for (UIView *kept in unique) {
+            CGFloat keptX = [kept convertRect:kept.bounds toView:self.window].origin.x;
+            if (fabs(keptX - x) < 1.0) { duplicate = YES; break; }
         }
-        UIView *profile = unique.count >= 3 ? unique[2] : tabButtons.lastObject;
-        return CGRectInset([profile convertRect:profile.bounds toView:self.window], -8, -8);
+        if (!duplicate) [unique addObject:button];
     }
-    CGRect frame = bar.frame;
-    frame.origin.x += frame.size.width * 2.0 / 3.0;
-    frame.size.width /= 3.0;
-    return frame;
+    if (unique.count < 3) return CGRectNull;
+
+    CGRect firstRect = [unique.firstObject convertRect:unique.firstObject.bounds toView:self.window];
+    CGRect searchRect = [unique[unique.count - 2] convertRect:unique[unique.count - 2].bounds toView:self.window];
+    CGRect profileRect = [unique.lastObject convertRect:unique.lastObject.bounds toView:self.window];
+    if (CGRectGetMinX(profileRect) - CGRectGetMinX(firstRect) <= 40.0) return CGRectNull;
+
+    // Adjacent _UITabButton frames slightly overlap (~8pt); trim the left
+    // edge at the midpoint between Search and Profile so long-pressing
+    // Search can never hit Profile's rect.
+    CGFloat splitX = (CGRectGetMidX(searchRect) + CGRectGetMidX(profileRect)) / 2.0;
+    CGFloat minX = MAX(CGRectGetMinX(profileRect), splitX);
+    CGFloat width = CGRectGetMaxX(profileRect) - minX;
+    if (width <= 0) return CGRectNull;
+    return CGRectMake(minX, CGRectGetMinY(profileRect) - 4.0,
+                      width, CGRectGetHeight(profileRect) + 8.0);
 }
 
-// The recognizer lives on the window: attached to the bar itself it never
-// fired (the system's own tab-bar gestures win). shouldReceiveTouch keeps
-// it scoped to the Profile item so it cannot interfere elsewhere.
+// Check both attached button identity and exact touch coordinates so
+// Home and Search can never trigger settings.
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
        shouldReceiveTouch:(UITouch *)touch {
-    if (PGBIsBarMinimized(self.window)) return NO;
-    if (gestureRecognizer.view != self.window) return YES; // button-attached
+    if (!self.window || PGBIsBarMinimized(self.window) || PGBMinimizeAnimating) return NO;
     CGRect profileFrame = [self profileItemFrameInWindow];
     if (CGRectIsNull(profileFrame)) return NO;
+
+    UIView *view = gestureRecognizer.view;
+    if (view != self.window) {
+        NSString *ident = view.accessibilityIdentifier;
+        if (ident.length > 0 && ![ident isEqualToString:@"tab-bar-button-profile"]) {
+            return NO;
+        }
+        CGRect viewFrame = [view convertRect:view.bounds toView:self.window];
+        if (!CGRectIntersectsRect(viewFrame, profileFrame)) return NO;
+    }
     return CGRectContainsPoint(profileFrame, [touch locationInView:self.window]);
 }
 
@@ -623,9 +658,20 @@ static void PGBPresentSettings(UIWindow *window);
 
 - (void)handleProfileLongPress:(UILongPressGestureRecognizer *)recognizer {
     if (recognizer.state != UIGestureRecognizerStateBegan) return;
+    if (!self.window || PGBIsBarMinimized(self.window) || PGBMinimizeAnimating) return;
+    CGRect profileFrame = [self profileItemFrameInWindow];
+    if (CGRectIsNull(profileFrame)) return;
+    CGPoint location = [recognizer locationInView:self.window];
+    if (!CGRectContainsPoint(profileFrame, location)) return;
+
+    static NSTimeInterval lastTriggered = 0;
+    NSTimeInterval now = NSDate.date.timeIntervalSince1970;
+    if (now - lastTriggered < 0.5) return;
+    lastTriggered = now;
+
     PGBWriteLog(@"profile long-press: opening settings");
     [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
-    if (self.window) PGBPresentSettings(self.window);
+    PGBPresentSettings(self.window);
 }
 
 - (void)handleCornerButtonTap:(UIButton *)sender {
@@ -764,6 +810,14 @@ static NSString *PGBLocalizedUIString(NSString *key) {
                         @"ja": @"標準：システムのタブバーと揃います。フローティング：旧位置で高く狭くなります。「プロフィール」を長押しでいつでも切替できます。",
                         @"ko": @"표준: 시스템 탭 바와 같은 위치. 플로팅: 이전 위치로 더 높고 좁습니다. '프로필'을 길게 눌러 언제든 바꿀 수 있습니다.",
                         @"en": @"Standard aligns with the system tab bar. Floating is the legacy position, higher and narrower. Long-press Profile to switch anytime."},
+        @"scrollMinimize": @{@"zh": @"上滑收起底栏",
+                             @"ja": @"スクロールでタブバーを縮小",
+                             @"ko": @"스크롤 시 탭 바 축소",
+                             @"en": @"Minimize bar on scroll"},
+        @"scrollMinimizeNote": @{@"zh": @"开启后，页面上滑时底栏收起为左下「首页」和右下「搜索」两个圆钮（无文字）；下滑或回到顶部时恢复。",
+                                 @"ja": @"オンにすると、上スクロール時に左下「ホーム」と右下「検索」の円形ボタン（文字なし）に縮小し、下スクロールまたは最上部で戻ります。",
+                                 @"ko": @"켜면 위로 스크롤할 때 왼쪽 아래 '홈'과 오른쪽 아래 '검색' 원형 버튼(텍스트 없음)으로 축소되고, 아래로 스크롤하거나 맨 위로 이동하면 복원됩니다.",
+                                 @"en": @"When enabled, scrolling up collapses the bar into circular Home and Search buttons at the bottom corners without labels; scrolling down or to the top restores it."},
     };
     if ([code isEqualToString:@"zh"]) {
         NSDictionary *components = [NSLocale componentsFromLocaleIdentifier:language];
@@ -777,6 +831,8 @@ static NSString *PGBLocalizedUIString(NSString *key) {
                 @"settings": @"底欄設定", @"style": @"底欄效果",
                 @"standard": @"標準", @"floating": @"懸浮（舊版）",
                 @"styleNote": @"標準：與系統底欄齊平。懸浮：舊版位置，更高、更窄。長按「我的」可隨時回來切換。",
+                @"scrollMinimize": @"上滑收起底欄",
+                @"scrollMinimizeNote": @"開啟後，頁面上滑時底欄收起為左下「首頁」和右下「搜尋」兩個圓鈕（無文字）；下滑或回到頂部時恢復。",
             };
             if (hant[key]) return hant[key];
         }
@@ -822,6 +878,31 @@ static NSString *PGBLocalizedUIString(NSString *key) {
     note.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:note];
 
+    UILabel *scrollLabel = [UILabel new];
+    scrollLabel.text = PGBLocalizedUIString(@"scrollMinimize");
+    scrollLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    scrollLabel.numberOfLines = 0;
+    scrollLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [scrollLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
+                                                 forAxis:UILayoutConstraintAxisHorizontal];
+    [self.view addSubview:scrollLabel];
+
+    UISwitch *scrollSwitch = [UISwitch new];
+    scrollSwitch.on = PGBIsScrollMinimizeEnabled();
+    scrollSwitch.onTintColor = PGBRedColor();
+    scrollSwitch.translatesAutoresizingMaskIntoConstraints = NO;
+    [scrollSwitch addTarget:self action:@selector(scrollMinimizeChanged:)
+           forControlEvents:UIControlEventValueChanged];
+    [self.view addSubview:scrollSwitch];
+
+    UILabel *scrollNote = [UILabel new];
+    scrollNote.text = PGBLocalizedUIString(@"scrollMinimizeNote");
+    scrollNote.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    scrollNote.textColor = UIColor.secondaryLabelColor;
+    scrollNote.numberOfLines = 0;
+    scrollNote.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:scrollNote];
+
     UILayoutGuide *guide = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
         [label.topAnchor constraintEqualToAnchor:guide.topAnchor constant:24],
@@ -833,6 +914,14 @@ static NSString *PGBLocalizedUIString(NSString *key) {
         [note.topAnchor constraintEqualToAnchor:segmented.bottomAnchor constant:12],
         [note.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor constant:20],
         [note.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor constant:-20],
+        [scrollSwitch.topAnchor constraintEqualToAnchor:note.bottomAnchor constant:28],
+        [scrollSwitch.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor constant:-20],
+        [scrollLabel.centerYAnchor constraintEqualToAnchor:scrollSwitch.centerYAnchor],
+        [scrollLabel.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor constant:20],
+        [scrollLabel.trailingAnchor constraintLessThanOrEqualToAnchor:scrollSwitch.leadingAnchor constant:-12],
+        [scrollNote.topAnchor constraintEqualToAnchor:scrollSwitch.bottomAnchor constant:10],
+        [scrollNote.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor constant:20],
+        [scrollNote.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor constant:-20],
     ]];
 }
 
@@ -845,12 +934,26 @@ static NSString *PGBLocalizedUIString(NSString *key) {
     if (self.hostWindow) PGBSyncWindow(self.hostWindow, YES);
 }
 
+- (void)scrollMinimizeChanged:(UISwitch *)sender {
+    BOOL enabled = sender.isOn;
+    PGBSetScrollMinimizeEnabled(enabled);
+    PGBWriteLog([NSString stringWithFormat:@"scroll minimize changed to %d", enabled]);
+    if (!enabled && self.hostWindow && PGBIsBarMinimized(self.hostWindow)) {
+        PGBSetBarMinimized(self.hostWindow, NO, YES);
+    }
+    if (self.hostWindow) PGBSyncWindow(self.hostWindow, YES);
+}
+
 @end
 
 static void PGBPresentSettings(UIWindow *window) {
     UIViewController *top = window.rootViewController;
     while (top.presentedViewController) top = top.presentedViewController;
     if (!top || [top isKindOfClass:PGBSettingsViewController.class]) return;
+    if ([top isKindOfClass:UINavigationController.class] &&
+        [((UINavigationController *)top).topViewController isKindOfClass:PGBSettingsViewController.class]) {
+        return;
+    }
     PGBSettingsViewController *settings = [PGBSettingsViewController new];
     settings.hostWindow = window;
     UINavigationController *nav =
@@ -862,7 +965,8 @@ static void PGBPresentSettings(UIWindow *window) {
                                         action:@selector(pgbClose)];
     if (@available(iOS 15.0, *)) {
         nav.sheetPresentationController.detents =
-            @[UISheetPresentationControllerDetent.mediumDetent];
+            @[UISheetPresentationControllerDetent.mediumDetent,
+              UISheetPresentationControllerDetent.largeDetent];
         nav.sheetPresentationController.prefersGrabberVisible = YES;
     }
     [top presentViewController:nav animated:YES completion:nil];
@@ -982,17 +1086,20 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
     rightPill.alpha = 0.0;
     rightPill.userInteractionEnabled = NO;
 
-    if (!objc_getAssociatedObject(window, PGBProfileLongPressKey)) {
-        UILongPressGestureRecognizer *profileLongPress =
-            [[UILongPressGestureRecognizer alloc] initWithTarget:delegate
-                                                        action:@selector(handleProfileLongPress:)];
-        profileLongPress.minimumPressDuration = 0.45;
-        profileLongPress.cancelsTouchesInView = YES;
-        profileLongPress.delegate = delegate;
-        [window addGestureRecognizer:profileLongPress];
-        objc_setAssociatedObject(window, PGBProfileLongPressKey, profileLongPress,
-                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    UILongPressGestureRecognizer *oldProfileLongPress =
+        objc_getAssociatedObject(window, PGBProfileLongPressKey);
+    if (oldProfileLongPress) {
+        [window removeGestureRecognizer:oldProfileLongPress];
     }
+    UILongPressGestureRecognizer *profileLongPress =
+        [[UILongPressGestureRecognizer alloc] initWithTarget:delegate
+                                                    action:@selector(handleProfileLongPress:)];
+    profileLongPress.minimumPressDuration = 0.45;
+    profileLongPress.cancelsTouchesInView = YES;
+    profileLongPress.delegate = delegate;
+    [window addGestureRecognizer:profileLongPress];
+    objc_setAssociatedObject(window, PGBProfileLongPressKey, profileLongPress,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(window, PGBDelegateKey, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(window, PGBBarKey, bar, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(window, PGBLeftBarKey, leftPill, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1001,6 +1108,7 @@ static UITabBar *PGBInstallBar(UIWindow *window, NSArray<UIView *> *buttons) {
     [window addSubview:leftPill];
     [window addSubview:rightPill];
     [window addSubview:bar];
+    [bar layoutIfNeeded];
     PGBWriteLog([NSString stringWithFormat:@"installed native bar v%@", PGBVersion]);
     return bar;
 }
@@ -1271,46 +1379,12 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
         rightBtn.accessibilityLabel = titles[1];
     }
 
-    // Attach the Profile long-press directly to the rightmost tab button
-    // views (both duplicate sets). Window/bar-level recognizers never
-    // fired against the system's tab-bar gestures.
-    {
-        NSMutableArray<UIView *> *tabButtons = [NSMutableArray array];
-        NSMutableArray<UIView *> *stack = [bar.subviews mutableCopy];
-        while (stack.count) {
-            UIView *view = stack.lastObject;
-            [stack removeLastObject];
-            if ([NSStringFromClass(view.class) containsString:@"TabButton"]) {
-                [tabButtons addObject:view];
-            }
-            [stack addObjectsFromArray:view.subviews];
-        }
-        CGFloat maxX = -1;
-        for (UIView *button in tabButtons) {
-            maxX = MAX(maxX, [button convertRect:button.bounds toView:window].origin.x);
-        }
-        for (UIView *button in tabButtons) {
-            CGFloat x = [button convertRect:button.bounds toView:window].origin.x;
-            if (fabs(x - maxX) > 1) continue;
-            if (objc_getAssociatedObject(button, PGBProfileLongPressKey)) continue;
-            UILongPressGestureRecognizer *recognizer =
-                [[UILongPressGestureRecognizer alloc] initWithTarget:delegate
-                                                            action:@selector(handleProfileLongPress:)];
-            recognizer.minimumPressDuration = 0.45;
-            recognizer.cancelsTouchesInView = YES;
-            recognizer.delegate = delegate;
-            [button addGestureRecognizer:recognizer];
-            objc_setAssociatedObject(button, PGBProfileLongPressKey, recognizer,
-                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            PGBWriteLog([NSString stringWithFormat:
-                @"profile long-press attached to %@ frame=%@",
-                NSStringFromClass(button.class),
-                NSStringFromCGRect([button convertRect:button.bounds toView:window])]);
-        }
-    }
     if (!PGBMinimizeAnimating) {
         CGRect frame = PGBBarFrame(window);
-        if (!CGRectEqualToRect(bar.frame, frame)) bar.frame = frame;
+        if (!CGRectEqualToRect(bar.frame, frame)) {
+            bar.frame = frame;
+            [bar layoutIfNeeded];
+        }
         if (leftPill) {
             CGRect leftFrame = PGBCornerBarFrame(window, NO);
             if (!CGRectEqualToRect(leftPill.frame, leftFrame)) leftPill.frame = leftFrame;
@@ -1336,6 +1410,9 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
         leftPill.hidden = YES;
         rightPill.hidden = YES;
     } else if (!PGBMinimizeAnimating) {
+        if (!PGBIsScrollMinimizeEnabled() && PGBIsBarMinimized(window)) {
+            PGBSetBarMinimized(window, NO, NO);
+        }
         BOOL minimized = PGBIsBarMinimized(window);
         bar.hidden = minimized;
         bar.alpha = minimized ? 0.0 : 1.0;
@@ -1346,6 +1423,71 @@ static void PGBSyncWindow(UIWindow *window, BOOL force) {
         rightPill.hidden = !minimized;
         rightPill.alpha = minimized ? 1.0 : 0.0;
         rightPill.userInteractionEnabled = minimized;
+    }
+
+    // Attach the Profile long-press directly to the laid-out rightmost
+    // (Profile) tab button views (both duplicate sets). Wait until all 3
+    // buttons have real frames so un-laid-out (x=0) buttons never receive it.
+    if (barVisible && !bar.hidden && !PGBMinimizeAnimating && !PGBIsBarMinimized(window)) {
+        NSMutableArray<UIView *> *tabButtons = [NSMutableArray array];
+        NSMutableArray<UIView *> *stack = [bar.subviews mutableCopy];
+        while (stack.count) {
+            UIView *view = stack.lastObject;
+            [stack removeLastObject];
+            if ([NSStringFromClass(view.class) containsString:@"TabButton"]) {
+                [tabButtons addObject:view];
+            }
+            [stack addObjectsFromArray:view.subviews];
+        }
+        NSMutableArray<NSNumber *> *uniqueXs = [NSMutableArray array];
+        CGFloat minX = CGFLOAT_MAX;
+        CGFloat maxX = -CGFLOAT_MAX;
+        for (UIView *button in tabButtons) {
+            CGRect f = [button convertRect:button.bounds toView:window];
+            if (CGRectGetWidth(f) <= 10.0 || CGRectGetHeight(f) <= 10.0) continue;
+            CGFloat x = CGRectGetMinX(f);
+            minX = MIN(minX, x);
+            maxX = MAX(maxX, x);
+            BOOL seen = NO;
+            for (NSNumber *existingX in uniqueXs) {
+                if (fabs(existingX.doubleValue - x) < 1.0) { seen = YES; break; }
+            }
+            if (!seen) [uniqueXs addObject:@(x)];
+        }
+        BOOL layoutReady = (uniqueXs.count >= 3 && (maxX - minX) > 40.0);
+        for (UIView *button in tabButtons) {
+            CGRect f = [button convertRect:button.bounds toView:window];
+            NSString *ident = button.accessibilityIdentifier;
+            BOOL idAllowed = (ident.length == 0 || [ident isEqualToString:@"tab-bar-button-profile"]);
+            BOOL isProfile = layoutReady &&
+                             CGRectGetWidth(f) > 10.0 && CGRectGetHeight(f) > 10.0 &&
+                             fabs(CGRectGetMinX(f) - maxX) <= 1.0 &&
+                             idAllowed;
+            UILongPressGestureRecognizer *existing =
+                objc_getAssociatedObject(button, PGBProfileLongPressKey);
+            if (!isProfile) {
+                if (existing) {
+                    [button removeGestureRecognizer:existing];
+                    objc_setAssociatedObject(button, PGBProfileLongPressKey, nil,
+                                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+                continue;
+            }
+            if (existing) continue;
+            UILongPressGestureRecognizer *recognizer =
+                [[UILongPressGestureRecognizer alloc] initWithTarget:delegate
+                                                            action:@selector(handleProfileLongPress:)];
+            recognizer.minimumPressDuration = 0.45;
+            recognizer.cancelsTouchesInView = YES;
+            recognizer.delegate = delegate;
+            [button addGestureRecognizer:recognizer];
+            objc_setAssociatedObject(button, PGBProfileLongPressKey, recognizer,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            PGBWriteLog([NSString stringWithFormat:
+                @"profile long-press attached to %@ frame=%@",
+                NSStringFromClass(button.class),
+                NSStringFromCGRect(f)]);
+        }
     }
 
     NSString *visibilityState = [NSString stringWithFormat:
@@ -1415,8 +1557,8 @@ static void PGBAppendBottomViews(UIView *view, UIWindow *window, NSUInteger dept
 static NSString *PGBBuildReport(UIWindow *window) {
     PGBSyncWindow(window, YES);
     NSMutableString *report = [NSMutableString stringWithString:[NSString stringWithFormat:@"Pinterest Glass Bar report v%@\n", PGBVersion]];
-    [report appendFormat:@"iOS %@ enabled=%d window=%@ bounds=%@ safeBottom=%.1f root=%@\n",
-     UIDevice.currentDevice.systemVersion, PGBIsEnabled(),
+    [report appendFormat:@"iOS %@ enabled=%d scrollMinimize=%d window=%@ bounds=%@ safeBottom=%.1f root=%@\n",
+     UIDevice.currentDevice.systemVersion, PGBIsEnabled(), PGBIsScrollMinimizeEnabled(),
      NSStringFromClass(window.class), NSStringFromCGRect(window.bounds),
      window.safeAreaInsets.bottom,
      NSStringFromClass(window.rootViewController.class)];
@@ -1568,6 +1710,12 @@ static void PGBHandleScrollViewBoundsChange(UIScrollView *scrollView) {
     UIWindow *window = scrollView.window;
     if (!window || !window.isKeyWindow) return;
     if (!PGBIsEnabled()) return;
+    if (!PGBIsScrollMinimizeEnabled()) {
+        objc_setAssociatedObject(scrollView, PGBScrollLastYKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(scrollView, PGBScrollAccumYKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (PGBIsBarMinimized(window)) PGBSetBarMinimized(window, NO, YES);
+        return;
+    }
     UITabBar *bar = objc_getAssociatedObject(window, PGBBarKey);
     UIView *leftBar = objc_getAssociatedObject(window, PGBLeftBarKey);
     UIView *rightBar = objc_getAssociatedObject(window, PGBRightBarKey);
